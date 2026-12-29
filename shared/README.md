@@ -148,7 +148,7 @@ Edit these settings in the Panel's **Startup** tab. The [egg](egg-arma3-shared.j
 | `MAX_PLAYERS` | `32` | Player slots, including headless clients. |
 | `SERVER_PASSWORD` | Empty | Join password. Leave blank for public access. |
 | `PERSISTENT` | `1` | Keeps supported missions running after players leave. To start a mission automatically, also add `-autoInit` to `STARTUP_PARAMS`. |
-| `VERIFY_SIGNATURES` | `2` | Check v2 mod signatures. `0` disables verification. |
+| `VERIFY_SIGNATURES` | `2` | Leave at `2` to check client mods against the server's signing keys. `0` disables verification, allowing anyone who can join to load any mod, including unsigned or unapproved mods. `1` is rejected. |
 | `BATTLEYE` | `1` | Enable BattlEye anti-cheat and support for BattlEye RCON. |
 | `DISABLE_VON` | `0` | Allow in-game voice chat. Set to `1` to disable it. |
 

@@ -128,7 +128,7 @@
         },
         {
             "name": "Verify Mod Signatures",
-            "description": "Verify client mods against the server's signing keys. Keep enabled on public servers. (2 Verify v2 signatures | 0 Disable)",
+            "description": "Leave at 2 to verify client mods against the server's signing keys. Setting 0 disables verification: anyone who can join can load any mod, including unsigned or unapproved mods.",
             "env_variable": "VERIFY_SIGNATURES",
             "default_value": "2",
             "user_viewable": true,
