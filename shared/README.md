@@ -225,7 +225,9 @@ RConPort 2307
 
 ## Build and test
 
-The [runtime image](docker/Dockerfile) uses Debian 13 (`trixie-slim`) on `linux/amd64`, with i386 libraries for SteamCMD and 32-bit Arma. The [Workshop session helper](docker/workshop.py) uses the image's minimal Python 3 runtime. The egg runs installation separately in `ghcr.io/pterodactyl/installers:debian_bookworm`.
+The [runtime image](docker/Dockerfile) uses Debian 13 (`trixie-slim`) on `linux/amd64`, with i386 libraries for SteamCMD and 32-bit Arma. The egg runs installation separately in `ghcr.io/pterodactyl/installers:debian_bookworm`.
+
+Workshop downloads use [Bash](docker/workshop-session.sh) by default. Set `WORKSHOP_DOWNLOADER=python` in the container environment before startup to select the [Python fallback](docker/workshop.py). Both show the completed mod count after each success and resume at the failed item on retry. The downloader stays the same throughout a batch.
 
 From the `shared/` directory on a Linux Docker host with `jq` installed:
 

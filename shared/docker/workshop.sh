@@ -134,7 +134,11 @@ prepare_workshop() (
         update_server || exit 1
     fi
     if [[ $UPDATE_MODS == 1 && ${#workshop_ids[@]} -gt 0 ]]; then
-        python3 -I -u /workshop.py "$steam_cpus" "${workshop_ids[@]}" || exit 1
+        case ${WORKSHOP_DOWNLOADER:-bash} in
+            bash) bash /workshop-session.sh "$steam_cpus" "${workshop_ids[@]}" || exit 1 ;;
+            python) python3 -I -u /workshop.py "$steam_cpus" "${workshop_ids[@]}" || exit 1 ;;
+            *) echo "[ERROR] WORKSHOP_DOWNLOADER must be bash or python." >&2; exit 1 ;;
+        esac
     fi
 
     for id in "${workshop_ids[@]}"; do

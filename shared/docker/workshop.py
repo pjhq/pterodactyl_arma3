@@ -113,7 +113,14 @@ class Item:
             if self.received < done <= total:
                 self.received = done
                 self.last_progress = self.last_report = monotonic()
-                print(f"[WORKSHOP] Item {self.id}: {done:,}/{total:,} bytes ({done/total:.1%})")
+                scale = 1
+                for unit in ("bytes", "KB", "MB", "GB", "TB", "PB", "EB"):
+                    if total < scale * 1000 or unit == "EB":
+                        break
+                    scale *= 1000
+                precision = 0 if scale == 1 else 2
+                sizes = f"{done/scale:,.{precision}f}/{total/scale:,.{precision}f}"
+                print(f"[WORKSHOP] Item {self.id}: {sizes} {unit} ({done/total:.1%})")
         return False
 
 
@@ -180,7 +187,6 @@ def download(proc, log, item_id):
     if not any((Path(base) / name).is_file()
                for base, _, files in os.walk(folder) for name in files):
         raise Failure(f"Missing or empty Workshop item: {item_id}")
-    print(f"[WORKSHOP] Item {item_id} downloaded successfully.")
 
 
 def shutdown(proc):
@@ -213,8 +219,10 @@ def run(command, ids, attempts):
                 if not re.search(r"Waiting for user info.*?OK|Logged in OK", login, re.S):
                     raise Failure("SteamCMD did not confirm login")
                 while index < len(ids):
-                    download(proc, log, ids[index])
+                    item_id = ids[index]
+                    download(proc, log, item_id)
                     index += 1
+                    print(f"[WORKSHOP] Item {item_id} downloaded successfully. ({index}/{len(ids)})")
             except (Failure, BrokenPipeError) as error:
                 message = f"[ERROR] {error}"
                 print(message)

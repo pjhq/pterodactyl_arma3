@@ -72,7 +72,7 @@ while printf '\nSteam>\033[0m' && read -r cmd app id flag; do
     if [[ $cmd == workshop_status ]]; then
         [[ ${pending:-} == 11 ]]
         if [[ ! -f progress ]]; then
-            echo '- Item 11 : downloading, updated required( 50/100 bytes ),'
+            echo '- Item 11 : downloading, updated required( 16558313520/16832048672 bytes ),'
             touch progress
             printf '[AppID 107410] Download item 11 result : ' >> "$log"
             sleep 1
@@ -135,10 +135,11 @@ if [[ -z ${STARTUP:-} ]]; then
 fi
 /entrypoint.sh | tee startup.log
 grep -Fx '[WORKSHOP] Downloading item 22.' startup.log
-grep -Fx '[WORKSHOP] Item 22 downloaded successfully.' startup.log
+grep -Fx '[WORKSHOP] Item 22 downloaded successfully. (2/4)' startup.log
+grep -Fx '[WORKSHOP] Item 44 downloaded successfully. (4/4)' startup.log
 grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
 grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
-grep -F '50/100 bytes (50.0%)' startup.log
+grep -F '16.56/16.83 GB (98.4%)' startup.log
 [[ $(wc -l < invocations) == 3 ]]
 [[ $(awk '/^workshop_download_item/ {print $3}' commands | paste -sd, -) == 11,22,22,33,44 ]]
 [[ $(grep -c '^quit' commands) == 2 ]]
@@ -206,6 +207,10 @@ for scenario in partial failed login_only; do
 done
 # An existing successful log and cached files must not complete a new timeout.
 echo '[AppID 107410] Download item 22 result : OK' >> steamcmd/logs/workshop_log.txt
+sed 's/^stall=300$/stall=2/' /workshop-session.sh > short-session.sh
+if SCENARIO=stale STEAMCMD_ATTEMPTS=1 flock "$workshop/.update.lock" \
+    timeout 10 bash short-session.sh +0 22 > stale.log 2>&1; then exit 1; fi
+grep -Fq 'Item 22 stalled' stale.log
 SCENARIO=stale python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/")
