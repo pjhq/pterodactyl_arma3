@@ -127,6 +127,15 @@ compgen -G 'serverprofiles/rpt/arma3server_*.rpt' >/dev/null
 [[ -f 'keys/ws_107410_key 22.bikey' && -f keys/manual.bikey && -f keys/a3.bikey ]]
 [[ ! -e 'keys/ws_107410_key 44.bikey' && -f mods/44/addons/test.pbo ]]
 
+# Missing presets are optional. Only an existing invalid preset should warn.
+MOD_FILE=missing.html /entrypoint.sh > missing.log 2>&1
+if grep -Fq 'launcher preset' missing.log; then exit 1; fi
+grep -Fxq -- '-mod=mods/22;' server.args
+echo 'Not a launcher preset' > invalid.html
+MOD_FILE=invalid.html /entrypoint.sh > invalid.log 2>&1
+grep -Fxq '[WARNING] Invalid launcher preset: invalid.html. Using manual mods.' invalid.log
+grep -Fxq -- '-mod=mods/22;' server.args
+
 # Each update type can run alone, including its own validation flag.
 UPDATE_MODS=1 MODIFICATIONS=55 VALIDATE_MODS=1 /entrypoint.sh
 [[ $(wc -l < invocations) == 4 && -f mods/55/addons/test.pbo ]]

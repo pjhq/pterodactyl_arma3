@@ -39,13 +39,13 @@ parse_mods() {
 
 collect_mods() {
     local client_list="${MODIFICATIONS};" id
-    if [[ -n $MOD_FILE ]]; then
+    if [[ -n $MOD_FILE && -e $MOD_FILE ]]; then
         if [[ -f $MOD_FILE ]] && grep -q 'Created by Arma 3 Launcher' -- "$MOD_FILE"; then
             while read -r id; do
                 client_list+="${id#*id=};"
             done < <(grep -oE '[?&]id=[1-9][0-9]*' -- "$MOD_FILE")
         else
-            echo "[WARNING] Missing or invalid launcher preset: $MOD_FILE. Using manual mods."
+            echo "[WARNING] Invalid launcher preset: $MOD_FILE. Using manual mods."
         fi
     fi
     parse_mods CLIENT_MODS "$client_list" || return 1

@@ -92,7 +92,7 @@ Use semicolon-separated entries. `450814997`, `@450814997` and `mods/450814997` 
 | Egg variable | What it does |
 | --- | --- |
 | `MODIFICATIONS` | Loads mods through `-mod` on the server and its headless clients. |
-| `MOD_FILE` | Appends Workshop IDs from an Arma 3 Launcher HTML preset. Upload `modlist.html` to the server root or change the filename. |
+| `MOD_FILE` | Blank by default. To append Workshop IDs from an Arma 3 Launcher HTML preset, upload it to the server root and enter its filename, e.g. `modlist.html`. |
 | `SERVERMODS` | Loads server-only mods through `-serverMod`. |
 | `OPTIONALMODS` | Collects Workshop signing keys without adding those items to either launch list. |
 
@@ -110,7 +110,7 @@ Replace `123456789` with the desired optional item's ID. The resulting server ar
 -mod=mods/450814997;vn;mods/463939057; -serverMod=@custom;
 ```
 
-Manual entries come first. The first occurrence in each list determines load order. A missing or invalid preset produces a warning and startup continues with the manual entries. SteamCMD checks each distinct Workshop ID once per batch, even if it appears in multiple lists.
+Manual entries come first. The first occurrence in each list determines load order. Startup silently skips missing presets and warns about invalid ones. In both cases, manual mods still load. SteamCMD checks each distinct Workshop ID once per batch, even if it appears in multiple lists.
 
 On every start, the server synchronises Workshop `.bikey` files into its own `keys/` directory. Reserve `keys/ws_107410_*.bikey` for the entrypoint. Removing an item retires any managed keys no longer needed by that server. The shared files remain available to other servers.
 

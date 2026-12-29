@@ -188,9 +188,9 @@
         },
         {
             "name": "Modlist File (Exported from A3 Launcher)",
-            "description": "Filename for an exported modlist. This file will be parsed for mod installation and loading. Upload your HTML file to the root directory (eg. \/home\/container\/modlist.html). Leave blank to disable loading mods from a modlist.",
+            "description": "Example: modlist.html — Upload your Arma 3 Launcher HTML preset to the server root and enter its filename here. Leave blank to skip the preset.",
             "env_variable": "MOD_FILE",
-            "default_value": "modlist.html",
+            "default_value": "",
             "user_viewable": true,
             "user_editable": true,
             "rules": "nullable|string",
