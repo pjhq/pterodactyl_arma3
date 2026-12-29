@@ -4,7 +4,7 @@ Run several Arma 3 dedicated servers on one Pterodactyl Wings node with a single
 
 We built and tested this setup internally at PJHQ for our own servers. It was designed around our environment. You're welcome to copy, adapt or use it for yours.
 
-> **Share a cache only between trusted servers.** Every attached server can change files the others load. Updates happen in place, so coordinate restarts when servers need to run the same mod versions.
+> **Share a cache only between servers owned by the same user that run mostly the same mods.** Every attached server can change files the others load. Updates happen in place, so coordinate restarts when servers need to run the same mod versions.
 
 [Quick start](#quick-start) · [Mods](#mods) · [Updates](#updates) · [Server settings](#server-settings) · [Troubleshooting](#troubleshooting) · [Build and test](#build-and-test)
 
@@ -12,21 +12,33 @@ We built and tested this setup internally at PJHQ for our own servers. It was de
 
 ### 1. Prepare the Wings node — once per node
 
-On the Linux `amd64` node, create the cache using the Wings runtime account (here `pterodactyl`):
+On the Linux `amd64` host, choose a folder for Workshop mods. `/mnt/steam/workshop` is an example. You can use any suitable location; use the same absolute path in Wings and the Panel mount's **Source**.
+
+Use the UID and GID Wings uses for game servers. The [official Wings Compose example](https://github.com/pterodactyl/wings/blob/develop/docker-compose.example.yml) defaults to `988:988`. If your node uses different IDs, substitute them below. The host doesn't need a `pterodactyl` user.
 
 ```sh
-sudo install -d -m 0750 -o "$(id -u pterodactyl)" -g "$(id -g pterodactyl)" \
-  /mnt/storage/arma3/workshop
+sudo mkdir -p /mnt/steam/workshop
+sudo chown 988:988 /mnt/steam/workshop
+sudo chmod 750 /mnt/steam/workshop
 ```
 
-Add the path to `allowed_mounts` in `/etc/pterodactyl/config.yml`. Keep existing entries.
+Find the Wings `config.yml`:
+
+- **Bare metal:** The [standard installation](https://pterodactyl.io/wings/1.0/installing.html) uses `/etc/pterodactyl/config.yml`.
+- **Docker:** Check the Wings service's `volumes` in your Compose file. For example, `./wings-config:/etc/pterodactyl` means you edit `./wings-config/config.yml` on the host. Also mount the Workshop folder into Wings at the same path, e.g. `- /mnt/steam/workshop:/mnt/steam/workshop`.
+
+Add the folder to `allowed_mounts` in `config.yml`. Keep existing entries.
 
 ```yaml
 allowed_mounts:
-  - /mnt/storage/arma3/workshop
+  - /mnt/steam/workshop
 ```
 
-Restart Wings with `sudo systemctl restart wings`.
+Apply the changes:
+
+- **Bare metal:** `sudo systemctl restart wings`
+- **Docker Compose:** From the Compose directory, run `docker compose up -d wings` if you changed `volumes`, or `docker compose restart wings` for a `config.yml` change alone.
+- **Standalone Docker:** `docker restart <container-name>` for a config change. If you added a bind mount, recreate the container with the new mount.
 
 ### 2. Create the Panel mount — once per node
 
@@ -35,12 +47,16 @@ Import [the Shared egg](egg-arma3-shared.json) once under **Admin → Nests**. G
 | Field | Value |
 | --- | --- |
 | Name | `Arma 3 Workshop - Node 1` |
-| Source | `/mnt/storage/arma3/workshop` |
+| Source | `/mnt/steam/workshop` |
 | Target | `/home/container/Steam/steamapps/workshop` |
 | Read Only | `False` |
 | User Mountable | `False` |
 
-Save the mount, then associate it with the **Shared egg** and **Node 1**.
+**Save the mount, then complete both assignments** under **Admin → Mounts → Arma 3 Workshop - Node 1**:
+
+1. Under **Eggs**, select the imported **Arma 3 (Shared Workshop)** egg and add it.
+2. Under **Nodes**, select your Wings node and add it.
+3. Confirm both the egg and the node appear in their respective lists. You still need to attach the mount to each server below.
 
 ### 3. Install and attach — repeat for every server
 
@@ -55,7 +71,7 @@ Example: set `MODIFICATIONS=450814997` (CBA_A3) on three servers. Each server's 
 
 ```text
 Server A (UPDATE_MODS=1) ─┐
-Server B (UPDATE_MODS=0) ─┼─→ /mnt/storage/arma3/workshop/content/107410/
+Server B (UPDATE_MODS=0) ─┼─→ /mnt/steam/workshop/content/107410/
 Server C (UPDATE_MODS=0) ─┘   └── 450814997/  (CBA_A3)
 ```
 

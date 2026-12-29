@@ -7,12 +7,12 @@
     "exported_at": "2024-01-13T21:10:57+01:00",
     "name": "Arma 3 (Shared Workshop)",
     "author": "contact@nobodyshome.uk",
-    "description": "Experience true combat gameplay in a massive military sandbox. Deploying a wide variety of single and multiplayer content, over 20 vehicles and 40 weapons, and limitless opportunities for content creation, this is the PC's premier military game. Authentic, diverse, open - Arma 3 sends you to war.",
+    "description": "Shares one Workshop folder for Arma 3 mods. Use only for servers owned by the same user that run mostly the same mods.",
     "features": [
         "steam_disk_space"
     ],
     "docker_images": {
-        "Arma 3 (Shared Workshop)": "ghcr.io/pjhq/pterodactyl_arma3:shared"
+        "Arma 3 - Shared Workshop": "ghcr.io/pjhq/pterodactyl_arma3:shared"
     },
     "file_denylist": [],
     "startup": ".\/{{SERVER_BINARY}} -ip=0.0.0.0 -port={{SERVER_PORT}} -profiles=.\/serverprofiles -bepath=.\/ -cfg=.\/cfg\/network.cfg -config=.\/cfg\/server.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}",
