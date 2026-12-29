@@ -159,7 +159,7 @@ Use a single line without double quotes for the server name and join password. T
 - **Binary:** `SERVER_BINARY` defaults to `arma3server_x64`; use `arma3server` for 32-bit.
 - **Creator DLC and branches:** `CDLC=1` selects the `creatordlc` branch. Add the relevant folder to `MODIFICATIONS`. Custom `STEAMCMD_EXTRA_FLAGS` take precedence over the automatic branch selection at startup.
 - **Headless clients:** `HC_NUM` starts zero to five local clients. Match `SERVER_PASSWORD` to the server password. `HC_HIDE=1` hides client output. `CLEAR_CACHE=1` clears headless client profiles at startup; Workshop content stays in place.
-- **Profiles and logging:** The server and headless clients use `-profiles=./serverprofiles`. `STARTUP_PARAMS` defaults to `-noLogs`. Remove it to capture console output under `serverprofiles/rpt/`. See [Arma 3 startup parameters](https://community.bistudio.com/wiki/Arma_3_Startup_Parameters).
+- **Profiles and logging:** The server and headless clients use `-profiles=./serverprofiles`. `STARTUP_PARAMS` defaults to empty, so server console output is saved under `serverprofiles/rpt/`. We recommend adding `-noLogs` to reduce console rate-limit warnings when you don't need logs. See [Arma 3 startup parameters](https://community.bistudio.com/wiki/Arma_3_Startup_Parameters).
 
 ### Ports and RCON
 

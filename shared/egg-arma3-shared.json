@@ -78,9 +78,9 @@
         },
         {
             "name": "Extra Startup Parameters",
-            "description": "See https:\/\/community.bistudio.com\/wiki\/Arma_3_Startup_Parameters for more info on valid flags for this field. \"-noLogs\" is recommended to prevent console rate-limit warnings.",
+            "description": "Logging is enabled by default. We recommend adding -noLogs to reduce console rate-limit warnings when you don't need logs. See https:\/\/community.bistudio.com\/wiki\/Arma_3_Startup_Parameters for other options.",
             "env_variable": "STARTUP_PARAMS",
-            "default_value": "-noLogs",
+            "default_value": "",
             "user_viewable": true,
             "user_editable": true,
             "rules": "string|nullable",
