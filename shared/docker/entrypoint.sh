@@ -9,67 +9,28 @@
 cd /home/container || exit 1
 source /workshop.sh || exit 1
 
-# A successful login or a pre-existing cache directory cannot confirm an update.
-confirm_downloads() {
-    local log=$1 operation=$2 id line
-    if [[ $operation == +app_update ]]; then
-        if ! grep -Eiq "Success[.!] App '$STEAMCMD_APPID' (fully installed|already up to date)" "$log"; then
-            echo "[ERROR] SteamCMD did not confirm server app $STEAMCMD_APPID." >&2
-            return 1
-        fi
-        return 0
-    fi
-
-    local -A confirmed=()
-    local -a missing=()
-    while IFS= read -r line; do
-        confirmed[${line##* }]=1
-    done < <(grep -Eio 'Success[.!] Downloaded item [0-9]+' "$log")
-    for id in "${workshop_ids[@]}"; do
-        if [[ ! ${confirmed[$id]+present} ]]; then
-            missing+=("$id")
-        fi
-    done
-    if ((${#missing[@]})); then
-        echo "[ERROR] SteamCMD did not confirm Workshop items: ${missing[*]}" >&2
-        return 1
-    fi
-}
+# Relative indices respect Wings CPU pinning, including sparse CPU sets.
+steam_cpus=+0
+if grep -Eq '^Cpus_allowed_list:.*[,-]' /proc/self/status; then
+    steam_cpus=+0-1
+fi
 
 # One login per operation. Start each retry with a fresh log: a timeout
 # from an earlier attempt must not make a successful retry look like a failure.
 run_steamcmd() {
     local install_dir=$1 attempt log=./steamcmd/steamcmd.log
     local -a status
-    local file monitor=''
-    local -A offsets=()
-    # Relative indices respect Wings CPU pinning, including sparse CPU sets.
-    local steam_cpus=+0
-    if grep -Eq '^Cpus_allowed_list:.*[,-]' /proc/self/status; then
-        steam_cpus=+0-1
-    fi
     shift
     for ((attempt=1; attempt<=STEAMCMD_ATTEMPTS; attempt++)); do
         if ((attempt > 1)); then
             echo "[UPDATE] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
             sleep 3
         fi
-        if [[ $1 == +workshop_download_item ]]; then
-            for file in {Steam,steamcmd}/logs/{workshop,content}_log.txt; do
-                offsets[$file]=$(stat -Lc %s "$file" 2>/dev/null || echo 0)
-            done
-            workshop_progress 200>&- &
-            monitor=$!
-        fi
         numactl --physcpubind="$steam_cpus" ./steamcmd/steamcmd.sh \
             +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
             +force_install_dir "$install_dir" +login "$STEAM_USER" "$STEAM_PASS" \
             "$@" +quit </dev/null 2>&1 | tee "$log"
         status=("${PIPESTATUS[@]}")
-        if [[ -n $monitor ]]; then
-            kill "$monitor" 2>/dev/null || :
-            wait "$monitor" 2>/dev/null || :
-        fi
         ((status[1] == 0)) || return 1
         if grep -Eiq 'invalid password|password check for AppId|two.factor|steam guard code|no subscription|failed to log ?in|login failed|0x(202|212|606)\b' "$log"; then
             echo "[ERROR] SteamCMD reported an account, subscription or disk error. Check $log." >&2
@@ -78,7 +39,7 @@ run_steamcmd() {
         # SteamCMD sometimes reports item failures while returning zero.
         if ((status[0] == 0)) &&
             ! grep -Eiq 'ERROR!|failed to download item|timeout downloading item|FAILED \(|failure downloading item' "$log" &&
-            confirm_downloads "$log" "$1"; then
+             grep -Eiq "Success[.!] App '$STEAMCMD_APPID' (fully installed|already up to date)" "$log"; then
             return 0
         fi
     done

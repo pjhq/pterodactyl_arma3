@@ -116,7 +116,11 @@ On every start, the server synchronises Workshop `.bikey` files into its own `ke
 
 ## Updates
 
-During Workshop downloads, the console shows item IDs and download rates as Steam logs them. After 90 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
+The console shows the current Workshop ID and Steam's reported download rate. After 90 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
+
+**Large downloads can continue after SteamCMD reports a five-minute command timeout.** Leave the server running. The updater keeps the same SteamCMD session and shared lock open, checks `workshop_status` every 15 seconds and shows percentages when Steam provides byte counts. It waits for a fresh success record for that item, installed status and files in `content/` before requesting the next item. Stopping the server can discard partial downloads.
+
+Five minutes without observed progress or two hours on one item ends the attempt. Recoverable failures retry from the first unconfirmed item. Account, subscription and disk errors stop startup immediately. A command timeout alone doesn't consume a retry.
 
 The two automatic update switches are independent. Both default to `1`. When both are enabled, startup checks the dedicated server (`233780`), then checks all selected Workshop items (`107410`) in a separate SteamCMD session. Steam keeps its download state in `appworkshop_107410.acf` inside the shared mount.
 
@@ -131,7 +135,7 @@ The two automatic update switches are independent. Both default to `1`. When bot
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `STEAMCMD_ATTEMPTS` | `3` | Maximum attempts per operation for recoverable failures. |
+| `STEAMCMD_ATTEMPTS` | `3` | Maximum sessions per operation (game update or Workshop batch), including the first attempt. |
 | `VALIDATE_SERVER` | `0` | Set to `1` to validate the dedicated server files during updates. |
 | `VALIDATE_MODS` | `0` | Set to `1` to validate every selected Workshop item. This can slow startup considerably. |
 | `MODS_LOWERCASE` | `0` | Workshop updates already lowercase selected items for Linux. Set to `1` to process local mods and cached items even when downloads are skipped. |
@@ -194,7 +198,7 @@ RConPort 2307
 
 ## Build and test
 
-The [runtime image](docker/Dockerfile) uses Debian 13 (`trixie-slim`) on `linux/amd64`, with i386 libraries for SteamCMD and 32-bit Arma. The egg runs installation separately in `ghcr.io/pterodactyl/installers:debian_bookworm`.
+The [runtime image](docker/Dockerfile) uses Debian 13 (`trixie-slim`) on `linux/amd64`, with i386 libraries for SteamCMD and 32-bit Arma. The [Workshop session helper](docker/workshop.py) uses the image's minimal Python 3 runtime. The egg runs installation separately in `ghcr.io/pterodactyl/installers:debian_bookworm`.
 
 From the `shared/` directory on a Linux Docker host with `jq` installed:
 

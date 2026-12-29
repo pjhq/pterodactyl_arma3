@@ -21,6 +21,7 @@ RUN         test "$(dpkg --print-architecture)" = amd64 \
                 gettext-base \
                 ca-certificates \
                 numactl \
+                python3-minimal \
                 util-linux \
                 libssl3t64 \
                 lib32gcc-s1 \
@@ -53,7 +54,7 @@ ENV         USER=container HOME=/home/container
 WORKDIR     /home/container
 
 ## Install the shared Workshop entrypoint
-COPY        --chown=container:container ./entrypoint.sh ./workshop.sh /
+COPY        --chown=container:container ./entrypoint.sh ./workshop.sh ./workshop.py /
 RUN         chmod +x /entrypoint.sh && command -v flock && command -v mountpoint
 
 ## Start with Tini to pass future stop signals correctly

@@ -36,8 +36,9 @@ workshop=Steam/steamapps/workshop
 if flock -n "$workshop/.update.lock" true; then exit 98; fi
 [[ $(cat "$workshop/appworkshop_107410.acf") == original ]]
 echo "$*" >> invocations
-[[ $5 == +force_install_dir && $7 == +login && ${10} == +* ]]
-if [[ ${10} == +app_update ]]; then
+[[ $5 == +force_install_dir && $7 == +login ]]
+if [[ ${10:-} == +app_update ]]; then
+    [[ $2 == 1 ]]
     [[ $6 == /home/container && ${11} == 233780 ]]
     if [[ ${SCENARIO:-} == login_only ]]; then
         echo 'Waiting for user info...OK'
@@ -46,41 +47,68 @@ if [[ ${10} == +app_update ]]; then
     echo "Success! App '233780' fully installed."
     exit 0
 fi
-[[ $6 == /home/container/Steam ]]
-if [[ ${SCENARIO:-} == partial ]]; then
-    echo 'Success. Downloaded item 11'
-    echo 'Success. Downloaded item 222'
-    exit 0
-fi
-if [[ ${SCENARIO:-} == failed ]]; then
-    echo 'ERROR! Download item 22 failed (Failure).' >&2
-fi
-if [[ ! -e retried ]]; then
-    touch retried
-    printf 'Downloading item 11 ...'
-    mkdir -p steamcmd/logs
-    cat >> steamcmd/logs/workshop_log.txt <<'LOG'
-[2026-12-29 07:58:51] [AppID 107410] Starting Workshop download job (requested item 22 )
-[2026-12-29 07:58:52] [AppID 107410] Download item 22 result : OK
-[2026-12-29 07:58:52] [AppID 107410] Starting Workshop download job (requested item 11 )
-LOG
-    echo 'Current download rate: 219.685 Mbps' >> steamcmd/logs/content_log.txt
-    sleep 2
-    echo 'ERROR! Timeout downloading item 11' >&2
-    exit 0
-fi
-shift 9
-while [[ $1 != +quit ]]; do
-    [[ $1 == +workshop_download_item && $2 == 107410 ]]
-    dir="$workshop/content/107410/$3"
+[[ $6 == /home/container/Steam && $2 == 0 && $# == 9 ]]
+mkdir -p steamcmd/logs
+log=steamcmd/logs/workshop_log.txt
+echo 'Waiting for user info...OK'
+while printf '\nSteam>\033[0m' && read -r cmd app id flag; do
+    echo "$cmd $app $id $flag" >> commands
+    [[ $cmd != quit ]] || exit 0
+    [[ $app == 107410 ]]
+    if [[ ${SCENARIO:-} == stale ]]; then
+        if [[ $cmd == workshop_status ]]; then
+            echo '- Item 22 : installed (100 bytes),'
+        else
+            echo '[AppID 107410] Download item 222 result : OK' >> "$log"
+            echo '[AppID 108600] Download item 22 result : OK' >> "$log"
+            echo 'ERROR! Timeout downloading item 22'
+        fi
+        continue
+    fi
+    if [[ ${SCENARIO:-} == cancel ]]; then
+        kill -TERM "$PPID"
+        continue
+    fi
+    if [[ $cmd == workshop_status ]]; then
+        [[ ${pending:-} == 11 ]]
+        if [[ ! -f progress ]]; then
+            echo '- Item 11 : downloading, updated required( 50/100 bytes ),'
+            touch progress
+            printf '[AppID 107410] Download item 11 result : ' >> "$log"
+            sleep 1
+            echo OK >> "$log"
+        else
+            echo '- Item 11 : installed (100 bytes),'
+            pending=''
+        fi
+        continue
+    fi
+    [[ $cmd == workshop_download_item && -z ${pending:-} ]]
+    if [[ $id == 22 ]]; then
+        case ${SCENARIO:-} in
+            partial) echo 'Success. Downloaded item 222'; continue ;;
+            failed) echo 'ERROR! Download item 22 failed (Failure).'; continue ;;
+            denied) echo 'ERROR! No subscription'; continue ;;
+        esac
+        if [[ ! -e retried ]]; then
+            touch retried
+            echo 'ERROR! Download item 22 failed (Failure).'
+            continue
+        fi
+    fi
+    dir="$workshop/content/107410/$id"
     if [[ ! -d $dir ]]; then
         mkdir -p "$dir/Keys" "$dir/Addons"
-        echo "$3" > "$dir/Keys/Key $3.BIKEY"
+        echo "$id" > "$dir/Keys/Key $id.BIKEY"
         echo data > "$dir/Addons/Test.PBO"
     fi
-    echo "Success. Downloaded item $3 to \"$dir\" (100 bytes)"
-    shift 3
-    if [[ $1 == validate ]]; then shift; fi
+    if [[ $id == 11 && ! -e progress ]]; then
+        pending=11
+        echo 'Current download rate: 219.685 Mbps' >> steamcmd/logs/content_log.txt
+        echo 'ERROR! Timeout downloading item 11'
+    else
+        echo "Success. Downloaded item $id to \"$dir\" (100 bytes)"
+    fi
 done
 EOF
 cat > arma3server_x64 <<'EOF'
@@ -110,8 +138,10 @@ grep -Fx '[WORKSHOP] Downloading item 22.' startup.log
 grep -Fx '[WORKSHOP] Item 22 downloaded successfully.' startup.log
 grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
 grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
+grep -F '50/100 bytes (50.0%)' startup.log
 [[ $(wc -l < invocations) == 3 ]]
-[[ $(grep -Fc '+workshop_download_item 107410 11 +workshop_download_item 107410 22 +workshop_download_item 107410 33 +workshop_download_item 107410 44 +quit' invocations) == 2 ]]
+[[ $(awk '/^workshop_download_item/ {print $3}' commands | paste -sd, -) == 11,22,22,33,44 ]]
+[[ $(grep -c '^quit' commands) == 2 ]]
 grep -Fx -- '-mod=mods/11;vn;@custom;mods/22;' server.args
 grep -Fx -- '-mod=mods/11;vn;@custom;mods/22;' client.args
 grep -Fx -- '-serverMod=mods/33;mods/22;' server.args
@@ -152,7 +182,7 @@ grep -Fxq -- '-mod=mods/22;' server.args
 # Each update type can run alone, including its own validation flag.
 UPDATE_MODS=1 MODIFICATIONS=55 VALIDATE_MODS=1 /entrypoint.sh
 [[ $(wc -l < invocations) == 4 && -f mods/55/addons/test.pbo ]]
-tail -n 1 invocations | grep -Fq '+workshop_download_item 107410 55 validate +quit'
+grep -Fxq 'workshop_download_item 107410 55 validate' commands
 UPDATE_SERVER=1 VALIDATE_SERVER=1 /entrypoint.sh
 [[ $(wc -l < invocations) == 5 ]]
 tail -n 1 invocations | grep -Fq '+app_update 233780 validate +quit'
@@ -169,9 +199,30 @@ for scenario in partial failed login_only; do
     fi
     grep -Fq 'Server startup cancelled' failure.log
     if [[ $scenario == partial ]]; then
-        grep -Fxq '[ERROR] SteamCMD did not confirm Workshop items: 22' failure.log
+        grep -Fxq '[ERROR] SteamCMD did not confirm Workshop item 22' failure.log
     fi
     [[ ! -e server.args && ! -e client.args && ! -e 'keys/ws_107410_key 11.bikey' ]]
+    flock -n "$workshop/.update.lock" true
+done
+# An existing successful log and cached files must not complete a new timeout.
+echo '[AppID 107410] Download item 22 result : OK' >> steamcmd/logs/workshop_log.txt
+SCENARIO=stale python3 -I - <<'PY'
+import sys
+sys.path.insert(0, "/")
+import workshop
+workshop.STALL = 2
+cmd = ["./steamcmd/steamcmd.sh", "+@ShutdownOnFailedCommand", "0", "+@NoPromptForPassword", "1",
+       "+force_install_dir", "/home/container/Steam", "+login", "test", "test"]
+import fcntl
+with open("Steam/steamapps/workshop/.update.lock", "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    assert not workshop.run(cmd, ["22"], 1)
+PY
+for scenario in denied cancel; do
+    before=$(wc -l < invocations)
+    if SCENARIO=$scenario UPDATE_MODS=1 /entrypoint.sh > failure.log 2>&1; then exit 1; fi
+    [[ $(wc -l < invocations) == $((before+1)) && ! -e server.args ]]
+    tail -1 commands | grep -q '^quit'
     flock -n "$workshop/.update.lock" true
 done
 count=$(wc -l < invocations)

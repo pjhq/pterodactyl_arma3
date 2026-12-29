@@ -7,42 +7,6 @@ CONTENT_DIR="$WORKSHOP_DIR/content/$GAME_ID"
 declare -a workshop_ids=() local_mods=()
 declare -A workshop_seen=()
 
-# Follow only new records from this attempt. SteamCMD's console can lag behind
-# its log files. Keep diagnostics separate from the log used to verify success.
-workshop_progress() {
-    local LC_ALL=C file size line item='' last=$SECONDS
-    local start='Starting Workshop download job \(requested item ([0-9]+)[[:space:]]*\)'
-    local done='Download item ([0-9]+) result[[:space:]]*:[[:space:]]*OK'
-    local rate='[Dd]ownload rate: ([0-9.]+ [KMGT]?bps)'
-    while sleep 1; do
-        for file in "${!offsets[@]}"; do
-            [[ -f $file ]] || continue
-            size=$(stat -Lc %s "$file" 2>/dev/null) || continue
-            ((size < offsets[$file])) && offsets[$file]=0
-            ((size > offsets[$file])) || continue
-            while IFS= read -r line; do
-                ((offsets[$file]+=${#line}+1))
-                if [[ $line =~ $start ]]; then
-                    item=${BASH_REMATCH[1]}
-                    printf '\n[WORKSHOP] Downloading item %s.\n' "$item"
-                elif [[ $line =~ $done ]]; then
-                    printf '\n[WORKSHOP] Item %s downloaded successfully.\n' "${BASH_REMATCH[1]}"
-                    item=''
-                elif [[ $line =~ $rate ]]; then
-                    printf '\n[WORKSHOP] Steam download rate: %s\n' "${BASH_REMATCH[1]}"
-                else
-                    continue
-                fi
-                last=$SECONDS
-            done < <(tail -c "+$((offsets[$file]+1))" "$file" 2>/dev/null)
-        done
-        if ((SECONDS - last >= 90)); then
-            printf '\n[WORKSHOP] Waiting for SteamCMD%s. No new Steam progress report in 90s.\n' "${item:+ on item $item}"
-            last=$SECONDS
-        fi
-    done
-}
-
 # Keep the launch order for each role, but only download each ID once.
 parse_mods() {
     local role=$1 list=$2 entry id result=''
@@ -170,15 +134,7 @@ prepare_workshop() (
         update_server || exit 1
     fi
     if [[ $UPDATE_MODS == 1 && ${#workshop_ids[@]} -gt 0 ]]; then
-        args=()
-        for id in "${workshop_ids[@]}"; do
-            args+=(+workshop_download_item "$GAME_ID" "$id")
-            if [[ $VALIDATE_MODS == 1 ]]; then
-                args+=(validate)
-            fi
-        done
-        echo "[WORKSHOP] Checking ${#workshop_ids[@]} items in one SteamCMD session."
-        run_steamcmd /home/container/Steam "${args[@]}" || exit 1
+        python3 -I -u /workshop.py "$steam_cpus" "${workshop_ids[@]}" || exit 1
     fi
 
     for id in "${workshop_ids[@]}"; do
