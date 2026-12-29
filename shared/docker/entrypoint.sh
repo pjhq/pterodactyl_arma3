@@ -43,6 +43,11 @@ run_steamcmd() {
     local -a status
     local file monitor=''
     local -A offsets=()
+    # Relative indices respect Wings CPU pinning, including sparse CPU sets.
+    local steam_cpus=+0
+    if grep -Eq '^Cpus_allowed_list:.*[,-]' /proc/self/status; then
+        steam_cpus=+0-1
+    fi
     shift
     for ((attempt=1; attempt<=STEAMCMD_ATTEMPTS; attempt++)); do
         if ((attempt > 1)); then
@@ -56,7 +61,7 @@ run_steamcmd() {
             workshop_progress 200>&- &
             monitor=$!
         fi
-        numactl --physcpubind=+0 ./steamcmd/steamcmd.sh \
+        numactl --physcpubind="$steam_cpus" ./steamcmd/steamcmd.sh \
             +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
             +force_install_dir "$install_dir" +login "$STEAM_USER" "$STEAM_PASS" \
             "$@" +quit </dev/null 2>&1 | tee "$log"
