@@ -36,6 +36,8 @@ workshop=Steam/steamapps/workshop
 if flock -n "$workshop/.update.lock" true; then exit 98; fi
 [[ $(cat "$workshop/appworkshop_107410.acf") == original ]]
 echo "$*" >> invocations
+[[ $1 == +@cMaxInitialDownloadSources && $2 == 15 ]]
+shift 2
 [[ $5 == +force_install_dir && $7 == +login && ${10} == +* ]]
 if [[ ${10} == +app_update ]]; then
     [[ $6 == /home/container && ${11} == 233780 ]]
