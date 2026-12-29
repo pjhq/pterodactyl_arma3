@@ -10,11 +10,24 @@ We built and tested this setup internally at PJHQ for our own servers. It was de
 
 ## Quick start
 
+You need admin access to the Pterodactyl Panel and shell access to a Linux `amd64` Wings node. The example uses two servers on **Node 1**. You can start with just Server A and add Server B later.
+
+### Steam account
+
+Every installation requires a valid Steam account, even if you disable updates. Use a dedicated account that can sign in without an interactive Steam Guard challenge. **The account downloading Workshop items must own Arma 3.** Servers using only cached or local mods can set `UPDATE_MODS=0`.
+
+Enter `STEAM_USER` and `STEAM_PASS` as an administrator when creating each server. Keep both fields hidden and administrator-controlled. Anyone with access to the server environment may be able to read them.
+
 ### 1. Prepare the Wings node — once per node
 
-On the Linux `amd64` host, choose a folder for Workshop mods. `/mnt/steam/workshop` is an example. You can use any suitable location; use the same absolute path in Wings and the Panel mount's **Source**.
+Find the active Wings `config.yml`:
 
-Use the UID and GID Wings uses for game servers. The [official Wings Compose example](https://github.com/pterodactyl/wings/blob/develop/docker-compose.example.yml) defaults to `988:988`. If your node uses different IDs, substitute them below. The host doesn't need a `pterodactyl` user.
+- **Bare metal:** The [standard installation](https://pterodactyl.io/wings/1.0/installing.html) uses `/etc/pterodactyl/config.yml`.
+- **Docker:** Check the Wings container's volume mappings. For example, `./wings-config:/etc/pterodactyl` means you edit `./wings-config/config.yml` on the host.
+
+Choose a dedicated folder on the host with enough space for all distinct Workshop items. Use the game server UID and GID from `system.user.uid` and `system.user.gid` in the active Wings config. For Docker, check `WINGS_UID` and `WINGS_GID` in the container environment. The [official Compose example](https://github.com/pterodactyl/wings/blob/develop/docker-compose.example.yml) uses `988:988`.
+
+Run these commands **on the host**, substituting your path and IDs:
 
 ```sh
 sudo mkdir -p /mnt/steam/workshop
@@ -22,16 +35,17 @@ sudo chown 988:988 /mnt/steam/workshop
 sudo chmod 750 /mnt/steam/workshop
 ```
 
-Find the Wings `config.yml`:
-
-- **Bare metal:** The [standard installation](https://pterodactyl.io/wings/1.0/installing.html) uses `/etc/pterodactyl/config.yml`.
-- **Docker:** Check the Wings service's `volumes` in your Compose file. For example, `./wings-config:/etc/pterodactyl` means you edit `./wings-config/config.yml` on the host. Also mount the Workshop folder into Wings at the same path, e.g. `- /mnt/steam/workshop:/mnt/steam/workshop`.
-
-Add the folder to `allowed_mounts` in `config.yml`. Keep existing entries.
+In `config.yml`, add the host path to the top-level `allowed_mounts` list. Replace `allowed_mounts: []` if empty, or append to the existing list.
 
 ```yaml
 allowed_mounts:
   - /mnt/steam/workshop
+```
+
+**If Wings runs in Docker**, also bind the host folder into the Wings container at the same absolute path. For Compose, add this line under the Wings service's existing `volumes:`:
+
+```yaml
+- /mnt/steam/workshop:/mnt/steam/workshop
 ```
 
 Apply the changes:
@@ -40,9 +54,11 @@ Apply the changes:
 - **Docker Compose:** From the Compose directory, run `docker compose up -d wings` if you changed `volumes`, or `docker compose restart wings` for a `config.yml` change alone.
 - **Standalone Docker:** `docker restart <container-name>` for a config change. If you added a bind mount, recreate the container with the new mount.
 
-### 2. Create the Panel mount — once per node
+### 2. Import the egg and create the Panel mount
 
-Import [the Shared egg](egg-arma3-shared.json) once under **Admin → Nests**. Go to **Admin → Mounts → Create New**:
+**Once per Panel:** Download [egg-arma3-shared.json](egg-arma3-shared.json) using **Download raw file** on GitHub. In **Admin → Nests → Import Egg**, upload the JSON file, choose the destination nest and select **Import**.
+
+**Once per node:** Go to **Admin → Mounts → Create New**. Use the same **Source** path you added to `allowed_mounts`. Keep the **Target** exactly as shown, including the capital `S` in `Steam`.
 
 | Field | Value |
 | --- | --- |
@@ -52,42 +68,51 @@ Import [the Shared egg](egg-arma3-shared.json) once under **Admin → Nests**. G
 | Read Only | `False` |
 | User Mountable | `False` |
 
-**Save the mount, then complete both assignments** under **Admin → Mounts → Arma 3 Workshop - Node 1**:
+Select **Create**, then open **Admin → Mounts → Arma 3 Workshop - Node 1**:
 
-1. Under **Eggs**, select the imported **Arma 3 (Shared Workshop)** egg and add it.
-2. Under **Nodes**, select your Wings node and add it.
-3. Confirm both the egg and the node appear in their respective lists. You still need to attach the mount to each server below.
+1. **Add Eggs** → **Arma 3 (Shared Workshop)** → **Add**.
+2. **Add Nodes** → **Node 1** → **Add**.
+
+Check that both appear in their lists. This makes the mount available to matching servers. You still need to attach it to each one.
 
 ### 3. Install and attach — repeat for every server
 
-1. Create the server on Node 1 with the Shared egg, [unique UDP ports](#ports-and-rcon) and [Steam credentials](#steam-account). Disable automatic startup after installation.
-2. Use `ghcr.io/pjhq/pterodactyl_arma3:shared`. If [built locally](#build-and-test), select `~ghcr.io/pjhq/pterodactyl_arma3:shared`.
-3. After installation, open **Admin → Servers → your server → Mounts**. Click **+** beside `Arma 3 Workshop - Node 1` and confirm **Mounted**.
-4. Set [your mods](#mods) and start the server. Every server needs the same writable mount, even with downloads disabled.
+Under **Admin → Nodes → Node 1 → Allocation**, add a separate set of [UDP ports](#ports-and-rcon) for each server. Allow them through the host firewall and forward them if the node is behind NAT.
+
+| Example | Default Allocation | Additional Allocation(s) |
+| --- | --- | --- |
+| Server A | `2302` | `2303`, `2304`, `2306` |
+| Server B | `2312` | `2313`, `2314`, `2316` |
+
+1. Open **Admin → Servers → Create New**. Set the name and owner. **Uncheck Start Server when Installed** so you can attach the mount before the first start.
+2. Select **Node 1**, assign the ports above and set [resource limits](#server-settings). Start with `3072` MiB of memory and allow disk space for a full game installation per server.
+3. Select your nest and **Arma 3 (Shared Workshop)**. Leave **Skip Egg Install Script** unchecked. Keep the default Docker image `ghcr.io/pjhq/pterodactyl_arma3:shared`. If you [built it locally](#build-and-test) on the node, enter `~ghcr.io/pjhq/pterodactyl_arma3:shared` as the custom image.
+4. Under **Service Variables**, replace the **Steam Username** and **Steam Password** placeholders with your [Steam credentials](#steam-account). Select **Create Server** and wait for installation to finish.
+5. Open **Admin → Servers → your server → Mounts**. Click **+** beside `Arma 3 Workshop - Node 1` and confirm **Mounted**.
+
+Every server needs the writable mount, even with both update switches off. The installer creates an empty Workshop directory; startup checks that a writable filesystem is mounted there.
 
 The egg hides `Steam/`, `steamapps/`, `steamcmd/`, `.steam/` and the `mods` link from the Panel file manager and SFTP. Processes inside the container still have access.
 
-### 4. Verify sharing and locking
+### 4. Verify sharing on first start
 
-Example: set `MODIFICATIONS=450814997` (CBA_A3) on three servers. Each server's `mods/` link points to the same directory:
+Use CBA_A3 as a test item. In each server's **Startup** tab, enter the values below. Leave the other mod fields blank for this test.
 
-```text
-Server A (UPDATE_MODS=1) ─┐
-Server B (UPDATE_MODS=0) ─┼─→ /mnt/steam/workshop/content/107410/
-Server C (UPDATE_MODS=0) ─┘   └── 450814997/  (CBA_A3)
-```
+| Startup field | Server A | Server B |
+| --- | --- | --- |
+| [Mods] Additional Mods (`MODIFICATIONS`) | `450814997` | `450814997` |
+| [Updates] Automatic Mod Updates (`UPDATE_MODS`) | `1` | `0` |
 
-Start A first. While A holds the lock, start B and C. Their consoles should show `Waiting for shared update lock...`, then `Lock acquired.` one at a time. All three should launch with `-mod=mods/450814997;` using one copy of CBA.
+1. **Start A first.** Look for `-mod=mods/450814997;` in the `[STARTUP]` command, then `Host identity created.` in the console. On the node, the mod files should be in `/mnt/steam/workshop/content/107410/450814997/`.
+2. **Start B.** Look for the same launch argument and ready message. With Workshop downloads disabled, B can only start if it finds the cached item. It can still check for game updates.
 
-### Steam account
+Every start prints `Waiting for shared update lock...` followed by `Lock acquired.` If two servers start together, the second waits until the first finishes preparing the files.
 
-Set `STEAM_USER` and `STEAM_PASS` before installation. Use a dedicated Steam account that can sign in without an interactive Steam Guard challenge. Keep both fields hidden and administrator-controlled. Anyone with access to the server environment may be able to read them.
-
-The dedicated server installer uses a real account. The account needs to own Arma 3 for automatic Workshop downloads. To use only local mods or a cache populated by another server, set `UPDATE_MODS=0`.
+Now set [your own mods](#mods) and restart. If B needs items that A never downloads, enable `UPDATE_MODS` on B with an account that owns Arma 3, or populate those items from another server first.
 
 ## Mods
 
-Use semicolon-separated entries. `450814997`, `@450814997` and `mods/450814997` select the same Workshop item. Use folder names such as `@custom` for uploaded mods or `vn` for installed Creator DLC.
+Separate entries with semicolons and omit spaces. `450814997`, `@450814997` and `mods/450814997` select the same Workshop item. Use folder names such as `@custom` for mods uploaded to the server root or `vn` for installed Creator DLC.
 
 | Egg variable | What it does |
 | --- | --- |
@@ -153,10 +178,10 @@ Edit these settings in the Panel's **Startup** tab. The [egg](egg-arma3-shared.j
 | `SERVER_NAME` | `Arma 3 Server` | Name shown in the server browser. |
 | `MAX_PLAYERS` | `32` | Player slots, including headless clients. |
 | `SERVER_PASSWORD` | Empty | Join password. Leave blank for public access. |
-| `PERSISTENT` | `1` | Keeps supported missions running after players leave. To start a mission automatically, also add `-autoInit` to `STARTUP_PARAMS`. |
+| `PERSISTENT` | `0` | Set to `1` to keep supported missions running after players leave. To start a mission automatically, also add `-autoInit` to `STARTUP_PARAMS`. |
 | `VERIFY_SIGNATURES` | `2` | Leave at `2` to check client mods against the server's signing keys. `0` disables verification, allowing anyone who can join to load any mod, including unsigned or unapproved mods. `1` is rejected. |
 | `BATTLEYE` | `0` | Disabled by default. Set to `1` to enable BattlEye anti-cheat and support for BattlEye RCON. |
-| `DISABLE_VON` | `0` | Allow in-game voice chat. Set to `1` to disable it. |
+| `DISABLE_VON` | `1` | Disables in-game voice chat. Set to `0` to allow it. |
 
 Use a single line without double quotes for the server name and join password. The join password is visible to users with access to these Startup settings.
 
@@ -190,7 +215,9 @@ RConPort 2307
 
 | Symptom | What to check |
 | --- | --- |
-| Missing or unwritable mount | Check the server's mount assignment, exact target and write permissions for the Wings runtime UID/GID. A directory alone fails the mount check. |
+| Mount missing from **Available Mounts** | Check that the mount lists both the server's egg and its node under **Admin → Mounts**. |
+| `Missing or unwritable shared mount` | Confirm **Mounted** on the server, **Read Only: False** on the mount and the exact target `/home/container/Steam/steamapps/workshop`. Check the source against `allowed_mounts` and verify write access for the game server UID/GID. |
+| `/home/container/mods conflicts with the Workshop link` | With the server stopped, have the node admin back up and move the conflicting `mods` file, folder or link out of the server root. Startup creates the link automatically. |
 | Startup waits before updating | Another server may hold `.update.lock`. Check its console before intervening. |
 | SteamCMD did not confirm an update | Check the server console for login, game ownership or disk space errors. Node admins can also read `steamcmd/steamcmd.log` in the server volume. |
 | Missing or empty Workshop item | Verify the ID and populate the cache with downloads enabled. Include optional items in this check. |
