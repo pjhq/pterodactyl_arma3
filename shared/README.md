@@ -65,6 +65,8 @@ Import [the Shared egg](egg-arma3-shared.json) once under **Admin → Nests**. G
 3. After installation, open **Admin → Servers → your server → Mounts**. Click **+** beside `Arma 3 Workshop - Node 1` and confirm **Mounted**.
 4. Set [your mods](#mods) and start the server. Every server needs the same writable mount, even with downloads disabled.
 
+The egg hides `Steam/`, `steamapps/`, `steamcmd/`, `.steam/` and the `mods` link from the Panel file manager and SFTP. Processes inside the container still have access.
+
 ### 4. Verify sharing and locking
 
 Example: set `MODIFICATIONS=450814997` (CBA_A3) on three servers. Each server's `mods/` link points to the same directory:
@@ -184,7 +186,7 @@ RConPort 2307
 | --- | --- |
 | Missing or unwritable mount | Check the server's mount assignment, exact target and write permissions for the Wings runtime UID/GID. A directory alone fails the mount check. |
 | Startup waits before updating | Another server may hold `.update.lock`. Check its console before intervening. |
-| SteamCMD did not confirm an update | Check `steamcmd/steamcmd.log` for the last attempt. Verify login, game ownership and disk space. An unconfirmed update stops startup before Arma or its clients launch. |
+| SteamCMD did not confirm an update | Check the server console for login, game ownership or disk space errors. Node admins can also read `steamcmd/steamcmd.log` in the server volume. |
 | Missing or empty Workshop item | Verify the ID and populate the cache with downloads enabled. Include optional items in this check. |
 | Filename or key conflict | Compare the reported files before changing them. Startup stops if lowercasing would overwrite another path or two different keys share a filename. |
 
