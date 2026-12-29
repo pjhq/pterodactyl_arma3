@@ -9,12 +9,6 @@
 cd /home/container || exit 1
 source /workshop.sh || exit 1
 
-# Relative indices respect Wings CPU pinning, including sparse CPU sets.
-steam_cpus=+0
-if grep -Eq '^Cpus_allowed_list:.*[,-]' /proc/self/status; then
-    steam_cpus=+0-1
-fi
-
 # One login per operation. Start each retry with a fresh log: a timeout
 # from an earlier attempt must not make a successful retry look like a failure.
 run_steamcmd() {
@@ -26,7 +20,7 @@ run_steamcmd() {
             echo "[UPDATE] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
             sleep 3
         fi
-        numactl --physcpubind="$steam_cpus" ./steamcmd/steamcmd.sh \
+        ./steamcmd/steamcmd.sh \
             +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
             +force_install_dir "$install_dir" +login "$STEAM_USER" "$STEAM_PASS" \
             "$@" +quit </dev/null 2>&1 | tee "$log"

@@ -18,6 +18,8 @@ done
 workshop=Steam/steamapps/workshop
 [[ $(findmnt -n -o FSTYPE --mountpoint "$workshop") == tmpfs && ! -e steamcmd ]]
 mkdir steamcmd keys cfg
+# Every SteamCMD launch should inherit the container's allowed CPUs.
+grep '^Cpus_allowed_list:' /proc/self/status > expected-affinity
 mkfifo client.ready
 touch cfg/server.cfg keys/a3.bikey keys/manual.bikey
 echo 'MaxMsgSend = 128;' > /tmp/network.cfg
@@ -32,6 +34,7 @@ cat > steamcmd/steamcmd.sh <<'EOF'
 #!/bin/bash
 set -eu
 cd /home/container
+grep '^Cpus_allowed_list:' /proc/self/status | cmp - expected-affinity
 workshop=Steam/steamapps/workshop
 if flock -n "$workshop/.update.lock" true; then exit 98; fi
 [[ $(cat "$workshop/appworkshop_107410.acf") == original ]]
@@ -210,7 +213,7 @@ done
 echo '[AppID 107410] Download item 22 result : OK' >> steamcmd/logs/workshop_log.txt
 sed 's/^stall=300$/stall=2/' /workshop-session.sh > short-session.sh
 if SCENARIO=stale STEAMCMD_ATTEMPTS=1 flock "$workshop/.update.lock" \
-    timeout 10 bash short-session.sh +0 22 > stale.log 2>&1; then exit 1; fi
+    timeout 10 bash short-session.sh 22 > stale.log 2>&1; then exit 1; fi
 grep -Fq 'Item 22 stalled' stale.log
 SCENARIO=stale python3 -I - <<'PY'
 import sys

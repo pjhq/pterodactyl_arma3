@@ -243,11 +243,11 @@ def stop(signum, frame):
 if __name__ == "__main__":
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, stop)
-    command = ["numactl", "--physcpubind=" + sys.argv[1], "./steamcmd/steamcmd.sh",
+    command = ["./steamcmd/steamcmd.sh",
                "+@ShutdownOnFailedCommand", "0", "+@NoPromptForPassword", "1",
                "+force_install_dir", "/home/container/Steam", "+login",
                os.environ["STEAM_USER"], os.environ["STEAM_PASS"]]
-    ids = sys.argv[2:]
+    ids = sys.argv[1:]
     print(f"[WORKSHOP] Checking {len(ids)} items in one SteamCMD session.")
     if not run(command, ids, int(os.environ["STEAMCMD_ATTEMPTS"])):
         sys.exit("[ERROR] SteamCMD update failed. Server startup cancelled. Check steamcmd/steamcmd.log.")

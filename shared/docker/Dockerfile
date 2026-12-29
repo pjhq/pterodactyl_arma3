@@ -20,7 +20,6 @@ RUN         test "$(dpkg --print-architecture)" = amd64 \
                 iproute2 \
                 gettext-base \
                 ca-certificates \
-                numactl \
                 python3-minimal \
                 util-linux \
                 libssl3t64 \

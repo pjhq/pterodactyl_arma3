@@ -186,7 +186,7 @@ shutdown() {
 session() {
     local id=''
     : > steamcmd/steamcmd.log || return 1
-    coproc STEAM { exec setsid numactl --physcpubind="$cpus" ./steamcmd/steamcmd.sh \
+    coproc STEAM { exec setsid ./steamcmd/steamcmd.sh \
         +@ShutdownOnFailedCommand 0 +@NoPromptForPassword 1 \
         +force_install_dir /home/container/Steam +login "$STEAM_USER" "$STEAM_PASS" 2>&1; }
     pid=$STEAM_PID
@@ -204,8 +204,6 @@ session() {
     done
 }
 
-cpus=$1
-shift
 ids=("$@")
 validate=''
 [[ ${VALIDATE_MODS:-} == 1 ]] && validate=' validate'
