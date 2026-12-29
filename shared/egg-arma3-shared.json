@@ -138,9 +138,9 @@
         },
         {
             "name": "BattlEye",
-            "description": "Enable BattlEye anti-cheat. Required for BattlEye RCON. (1 Enable | 0 Disable)",
+            "description": "Disabled by default. Set to 1 to enable BattlEye anti-cheat and BattlEye RCON.",
             "env_variable": "BATTLEYE",
-            "default_value": "1",
+            "default_value": "0",
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|boolean",

@@ -155,7 +155,7 @@ Edit these settings in the Panel's **Startup** tab. The [egg](egg-arma3-shared.j
 | `SERVER_PASSWORD` | Empty | Join password. Leave blank for public access. |
 | `PERSISTENT` | `1` | Keeps supported missions running after players leave. To start a mission automatically, also add `-autoInit` to `STARTUP_PARAMS`. |
 | `VERIFY_SIGNATURES` | `2` | Leave at `2` to check client mods against the server's signing keys. `0` disables verification, allowing anyone who can join to load any mod, including unsigned or unapproved mods. `1` is rejected. |
-| `BATTLEYE` | `1` | Enable BattlEye anti-cheat and support for BattlEye RCON. |
+| `BATTLEYE` | `0` | Disabled by default. Set to `1` to enable BattlEye anti-cheat and support for BattlEye RCON. |
 | `DISABLE_VON` | `0` | Allow in-game voice chat. Set to `1` to disable it. |
 
 Use a single line without double quotes for the server name and join password. The join password is visible to users with access to these Startup settings.
@@ -179,7 +179,7 @@ Allocate and forward the four required UDP ports for each server. Keep the offse
 | BattlEye | +4 | 2306 |
 | RCON (optional) | +5 | 2307 |
 
-For RCON, allocate the extra port, restrict access to trusted addresses and keep `BATTLEYE=1` in the Panel. Create `battleye/launch/beserver_x64.cfg` (`beserver.cfg` for 32-bit) with your chosen password and port:
+For RCON, allocate the extra port, restrict access to trusted addresses and set `BATTLEYE=1` in the Panel. Create `battleye/launch/beserver_x64.cfg` (`beserver.cfg` for 32-bit) with your chosen password and port:
 
 ```text
 RConPassword REPLACE_WITH_A_UNIQUE_PASSWORD
