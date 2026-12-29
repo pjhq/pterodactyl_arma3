@@ -11,8 +11,8 @@ declare -A workshop_seen=()
 # its log files. Keep diagnostics separate from the log used to verify success.
 workshop_progress() {
     local LC_ALL=C file size line item='' last=$SECONDS
-    local start='Starting Workshop download job \(([0-9]+)\)'
-    local done='Download item ([0-9]+) result: OK'
+    local start='Starting Workshop download job \(requested item ([0-9]+)[[:space:]]*\)'
+    local done='Download item ([0-9]+) result[[:space:]]*:[[:space:]]*OK'
     local rate='[Dd]ownload rate: ([0-9.]+ [KMGT]?bps)'
     while sleep 1; do
         for file in "${!offsets[@]}"; do
@@ -24,20 +24,20 @@ workshop_progress() {
                 ((offsets[$file]+=${#line}+1))
                 if [[ $line =~ $start ]]; then
                     item=${BASH_REMATCH[1]}
-                    echo "[WORKSHOP] Downloading item $item."
+                    printf '\n[WORKSHOP] Downloading item %s.\n' "$item"
                 elif [[ $line =~ $done ]]; then
-                    echo "[WORKSHOP] Item ${BASH_REMATCH[1]} confirmed by Steam."
+                    printf '\n[WORKSHOP] Item %s confirmed by Steam.\n' "${BASH_REMATCH[1]}"
                     item=''
                 elif [[ $line =~ $rate ]]; then
-                    echo "[WORKSHOP] Steam download rate: ${BASH_REMATCH[1]}"
+                    printf '\n[WORKSHOP] Steam download rate: %s\n' "${BASH_REMATCH[1]}"
                 else
                     continue
                 fi
                 last=$SECONDS
             done < <(tail -c "+$((offsets[$file]+1))" "$file" 2>/dev/null)
         done
-        if ((SECONDS - last >= 30)); then
-            echo "[WORKSHOP] Waiting for SteamCMD${item:+ on item $item}. No new progress in the last 30s."
+        if ((SECONDS - last >= 90)); then
+            printf '\n[WORKSHOP] Waiting for SteamCMD%s. No new Steam progress report in 90s.\n' "${item:+ on item $item}"
             last=$SECONDS
         fi
     done

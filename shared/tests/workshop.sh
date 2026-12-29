@@ -57,8 +57,13 @@ if [[ ${SCENARIO:-} == failed ]]; then
 fi
 if [[ ! -e retried ]]; then
     touch retried
+    printf 'Downloading item 11 ...'
     mkdir -p steamcmd/logs
-    echo 'Starting Workshop download job (11)' >> steamcmd/logs/workshop_log.txt
+    cat >> steamcmd/logs/workshop_log.txt <<'LOG'
+[2026-12-29 07:58:51] [AppID 107410] Starting Workshop download job (requested item 22 )
+[2026-12-29 07:58:52] [AppID 107410] Download item 22 result : OK
+[2026-12-29 07:58:52] [AppID 107410] Starting Workshop download job (requested item 11 )
+LOG
     echo 'Current download rate: 219.685 Mbps' >> steamcmd/logs/content_log.txt
     sleep 2
     echo 'ERROR! Timeout downloading item 11' >&2
@@ -101,6 +106,8 @@ if [[ -z ${STARTUP:-} ]]; then
     export STARTUP='./{{SERVER_BINARY}} -profiles=./serverprofiles -cfg=./cfg/network.cfg -config=./cfg/server.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}'
 fi
 /entrypoint.sh | tee startup.log
+grep -Fx '[WORKSHOP] Downloading item 22.' startup.log
+grep -Fx '[WORKSHOP] Item 22 confirmed by Steam.' startup.log
 grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
 grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
 [[ $(wc -l < invocations) == 3 ]]

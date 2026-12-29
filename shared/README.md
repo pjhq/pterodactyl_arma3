@@ -116,7 +116,7 @@ On every start, the server synchronises Workshop `.bikey` files into its own `ke
 
 ## Updates
 
-During Workshop downloads, the console shows item IDs and download rates as Steam logs them. After 30 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
+During Workshop downloads, the console shows item IDs and download rates as Steam logs them. After 90 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
 
 The two automatic update switches are independent. Both default to `1`. When both are enabled, startup checks the dedicated server (`233780`), then checks all selected Workshop items (`107410`) in a separate SteamCMD session. Steam keeps its download state in `appworkshop_107410.acf` inside the shared mount.
 
