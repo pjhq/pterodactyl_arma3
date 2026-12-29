@@ -1,0 +1,124 @@
+name: Docker Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Image to rebuild
+        type: choice
+        required: true
+        default: shared
+        options:
+          - shared
+          # - atomic
+  push:
+    branches: [main]
+    paths:
+      - "shared/docker/**"
+      - "shared/egg-arma3-shared.json"
+      - "shared/tests/**"
+      # Enable these paths, the manual choice and the variant below together.
+      # - "atomic/docker/**"
+      # - "atomic/egg-arma3-atomic.json"
+      # - "atomic/tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Select changed images
+    runs-on: ubuntu-latest
+    outputs:
+      variants: ${{ steps.select.outputs.variants }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: select
+        name: Select variants from the push or manual request
+        env:
+          BEFORE: ${{ github.event.before }}
+          REQUESTED: ${{ inputs.variant }}
+        run: |
+          enabled=(
+            shared
+            # atomic
+          )
+          selected=()
+          if [[ $BEFORE == 0000000000000000000000000000000000000000 ]]; then
+            BEFORE=$(git mktree </dev/null)
+          fi
+          for variant in "${enabled[@]}"; do
+            if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+              [[ $REQUESTED == "$variant" ]] || continue
+            else
+              # Include deletions and both sides of moves between variants.
+              files=$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" -- \
+                "$variant/docker/" "$variant/egg-arma3-$variant.json" "$variant/tests/")
+              [[ -n $files ]] || continue
+            fi
+            selected+=("$variant")
+          done
+          variants=$(jq -cn --args '$ARGS.positional' "${selected[@]}")
+          echo "variants=$variants" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build and test :${{ matrix.variant }}
+    needs: changes
+    if: needs.changes.outputs.variants != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 30
+    concurrency:
+      group: arma3-${{ matrix.variant }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.changes.outputs.variants) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.variant }}
+    env:
+      IMAGE: ghcr.io/pjhq/pterodactyl_arma3:${{ matrix.variant }}
+      EGG: egg-arma3-${{ matrix.variant }}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ${{ matrix.variant }}
+
+      - name: Build Linux amd64 image
+        run: |
+          docker buildx build --platform linux/amd64 --pull --load \
+            --tag "$IMAGE" ./docker
+
+      - name: Check egg and run offline Workshop tests
+        run: |
+          jq -e --arg tag "$IMAGE" '.docker_images | any(. == $tag)' "$EGG"
+          jq -er '.scripts.installation.script' "$EGG" | tr -d '\r' | bash -n
+          docker run --rm --network none --read-only --user 988:988 \
+            --tmpfs /tmp:exec \
+            --tmpfs /home/container:uid=988,gid=988,exec \
+            --tmpfs /home/container/Steam/steamapps/workshop:uid=988,gid=988 \
+            -v "$PWD/tests:/tests:ro" \
+            -e "STARTUP=$(jq -er '.startup' "$EGG")" \
+            "$IMAGE" bash /tests/workshop.sh
+
+      - name: Log in to GitHub Container Registry
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the tested image
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE"
