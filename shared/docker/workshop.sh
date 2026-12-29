@@ -26,7 +26,7 @@ workshop_progress() {
                     item=${BASH_REMATCH[1]}
                     printf '\n[WORKSHOP] Downloading item %s.\n' "$item"
                 elif [[ $line =~ $done ]]; then
-                    printf '\n[WORKSHOP] Item %s confirmed by Steam.\n' "${BASH_REMATCH[1]}"
+                    printf '\n[WORKSHOP] Item %s downloaded successfully.\n' "${BASH_REMATCH[1]}"
                     item=''
                 elif [[ $line =~ $rate ]]; then
                     printf '\n[WORKSHOP] Steam download rate: %s\n' "${BASH_REMATCH[1]}"

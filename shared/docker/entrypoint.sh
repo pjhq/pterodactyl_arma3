@@ -62,7 +62,7 @@ run_steamcmd() {
             monitor=$!
         fi
         numactl --physcpubind="$steam_cpus" ./steamcmd/steamcmd.sh \
-            +@cMaxInitialDownloadSources 15 \
+            +@nClientDownloadEnableHTTP2PlatformLinux 0 \
             +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
             +force_install_dir "$install_dir" +login "$STEAM_USER" "$STEAM_PASS" \
             "$@" +quit </dev/null 2>&1 | tee "$log"

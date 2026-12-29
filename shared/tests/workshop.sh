@@ -36,7 +36,7 @@ workshop=Steam/steamapps/workshop
 if flock -n "$workshop/.update.lock" true; then exit 98; fi
 [[ $(cat "$workshop/appworkshop_107410.acf") == original ]]
 echo "$*" >> invocations
-[[ $1 == +@cMaxInitialDownloadSources && $2 == 15 ]]
+[[ $1 == +@nClientDownloadEnableHTTP2PlatformLinux && $2 == 0 ]]
 shift 2
 [[ $5 == +force_install_dir && $7 == +login && ${10} == +* ]]
 if [[ ${10} == +app_update ]]; then
@@ -109,7 +109,7 @@ if [[ -z ${STARTUP:-} ]]; then
 fi
 /entrypoint.sh | tee startup.log
 grep -Fx '[WORKSHOP] Downloading item 22.' startup.log
-grep -Fx '[WORKSHOP] Item 22 confirmed by Steam.' startup.log
+grep -Fx '[WORKSHOP] Item 22 downloaded successfully.' startup.log
 grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
 grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
 [[ $(wc -l < invocations) == 3 ]]
