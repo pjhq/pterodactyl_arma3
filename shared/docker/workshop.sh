@@ -7,6 +7,17 @@ CONTENT_DIR="$WORKSHOP_DIR/content/$GAME_ID"
 declare -a workshop_ids=() local_mods=()
 declare -A workshop_seen=()
 
+valid_local_mod() {
+    local path=$1 part='@?[[:alnum:]_][[:alnum:]_.+-]*'
+    [[ ${path%%/*} != Steam && ${path%%/*} != mods &&
+       $path =~ ^$part(/$part)*$ ]] || return 1
+    # Lowercasing traverses parent directories. Keep them inside the server.
+    while [[ $path == */* ]]; do
+        path=${path%/*}
+        [[ ! -L $path ]] || return 1
+    done
+}
+
 # Keep the launch order for each role, but only download each ID once.
 parse_mods() {
     local role=$1 list=$2 entry id result=''
@@ -22,11 +33,12 @@ parse_mods() {
                 workshop_seen[$id]=1
             fi
             entry="mods/$id"
-        elif [[ $role == OPTIONALMODS || $entry == Steam || $entry == mods ||
-                ! $entry =~ ^@?[[:alnum:]_][[:alnum:]_.+-]*$ ]]; then
-            echo "[ERROR] Invalid $role entry: $entry" >&2
-            return 1
         else
+            entry=${entry#./}
+            if [[ $role == OPTIONALMODS ]] || ! valid_local_mod "$entry"; then
+                echo "[ERROR] Invalid $role entry: $entry" >&2
+                return 1
+            fi
             local_mods+=("$entry")
         fi
         if [[ ! ${seen[$entry]+present} ]]; then

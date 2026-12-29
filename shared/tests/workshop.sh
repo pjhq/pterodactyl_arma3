@@ -129,7 +129,8 @@ chmod +x steamcmd/steamcmd.sh arma3server_x64
 export SERVER_BINARY=arma3server_x64 SERVER_PORT=2302 UPDATE_SERVER=1 VALIDATE_SERVER=0
 export STEAMCMD_APPID=233780 STEAMCMD_ATTEMPTS=2 STEAM_USER=test STEAM_PASS=test
 export UPDATE_MODS=1 MODS_LOWERCASE=0 STARTUP_PARAMS=-noLogs HC_NUM=1
-export MOD_FILE=modlist.html MODIFICATIONS='@11;vn;@custom;mods/11' SERVERMODS='33;@22' OPTIONALMODS='@44;11'
+mkdir -p server_mods/@pjhq_admin
+export MOD_FILE=modlist.html MODIFICATIONS='@11;vn;@custom;mods/11' SERVERMODS='33;@22;server_mods/@pjhq_admin;./server_mods/@pjhq_admin' OPTIONALMODS='@44;11'
 if [[ -z ${STARTUP:-} ]]; then
     export STARTUP='./{{SERVER_BINARY}} -profiles=./serverprofiles -cfg=./cfg/network.cfg -config=./cfg/server.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}'
 fi
@@ -145,7 +146,7 @@ grep -F '16.56/16.83 GB (98.4%)' startup.log
 [[ $(grep -c '^quit' commands) == 2 ]]
 grep -Fx -- '-mod=mods/11;vn;@custom;mods/22;' server.args
 grep -Fx -- '-mod=mods/11;vn;@custom;mods/22;' client.args
-grep -Fx -- '-serverMod=mods/33;mods/22;' server.args
+grep -Fx -- '-serverMod=mods/33;mods/22;server_mods/@pjhq_admin;' server.args
 grep -Fx -- '-profiles=./serverprofiles' server.args
 grep -Fx -- '-profiles=./serverprofiles' client.args
 grep -Fx -- '-cfg=./cfg/network.cfg' server.args

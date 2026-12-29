@@ -112,7 +112,7 @@ Now set [your own mods](#mods) and restart. If B needs items that A never downlo
 
 ## Mods
 
-Separate entries with semicolons and omit spaces. `450814997`, `@450814997` and `mods/450814997` select the same Workshop item. Use folder names such as `@custom` for mods uploaded to the server root or `vn` for installed Creator DLC.
+Separate entries with semicolons and omit spaces. `450814997`, `@450814997` and `mods/450814997` select the same Workshop item. `MODIFICATIONS` and `SERVERMODS` accept local paths relative to the server root, such as `@custom`, `server_mods/@pjhq_admin`, `./packs/core/@custom` or `vn` for installed Creator DLC. Keep local mods outside `Steam/` and `mods/` and avoid symlinked parent directories.
 
 | Egg variable | What it does |
 | --- | --- |
