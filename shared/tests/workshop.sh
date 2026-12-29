@@ -21,7 +21,7 @@ mkdir steamcmd keys cfg
 mkfifo client.ready
 touch cfg/server.cfg keys/a3.bikey keys/manual.bikey
 echo 'MaxMsgSend = 128;' > /tmp/network.cfg
-export NETWORK_URL=file:///tmp/network.cfg
+export CFG_NETWORK_URL=file:///tmp/network.cfg
 echo original > "$workshop/appworkshop_107410.acf"
 cat > modlist.html <<'EOF'
 Created by Arma 3 Launcher

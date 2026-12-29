@@ -122,7 +122,7 @@ if [[ ! -f ./cfg/server.cfg ]]; then
 fi
 if [[ ! -f ./cfg/network.cfg ]]; then
     echo "[STARTUP] Downloading missing cfg/network.cfg..."
-    curl -fsSL --remove-on-error "$NETWORK_URL" -o ./cfg/network.cfg || exit 1
+    curl -fsSL --remove-on-error "$CFG_NETWORK_URL" -o ./cfg/network.cfg || exit 1
 fi
 
 # NSS wrapper allows Wings to supply a different runtime UID/GID.

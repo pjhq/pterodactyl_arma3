@@ -30,7 +30,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\r\nset -eo pipefail\r\n\r\n## Arma 3 (Shared Workshop)\r\n## Author: nobodyshome\r\n## Original author: David Wolfe (Red-Thirten)\r\n## License: MIT License\r\n\r\napt -y update\r\napt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\r\n\r\nif [[ -z $STEAM_USER || $STEAM_USER == anonymous || -z $STEAM_PASS ]]; then\r\n    echo 'INSTALLATION ERROR: A valid Steam account is required.' >&2\r\n    exit 1\r\nfi\r\n\r\ncd /tmp\r\nmkdir -p /mnt/server/steamcmd /mnt/server/steamapps /mnt/server/Steam/steamapps/workshop\r\ncurl -fsSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\r\ntar -xzf steamcmd.tar.gz -C /mnt/server/steamcmd\r\ncd /mnt/server/steamcmd\r\nchown -R root:root /mnt/server\r\nexport HOME=/mnt/server\r\n\r\n# Install game server using SteamCMD\r\nread -ra flags <<< \"$STEAMCMD_EXTRA_FLAGS\"\r\nif ! ./steamcmd.sh +@ShutdownOnFailedCommand 1 +force_install_dir /mnt/server +login \"$STEAM_USER\" \"$STEAM_PASS\" +app_update \"$STEAMCMD_APPID\" \"${flags[@]}\" validate +quit 2>&1 | tee steamcmd.log ||\r\n   grep -Eiq 'ERROR!|FAILED \\(' steamcmd.log ||\r\n   ! grep -Eiq \"Success[.!] App '$STEAMCMD_APPID' (fully installed|already up to date)\" steamcmd.log; then\r\n    echo \"INSTALLATION ERROR: SteamCMD did not complete server app $STEAMCMD_APPID.\" >&2\r\n    exit 1\r\nfi\r\n\r\n# Set up 32 and 64 bit libraries\r\nmkdir -p /mnt/server/.steam/sdk{32,64}\r\ncp -v linux32/steamclient.so /mnt/server/.steam/sdk32/steamclient.so\r\ncp -v linux64/steamclient.so /mnt/server/.steam/sdk64/steamclient.so\r\n\r\ncd /mnt/server/\r\nmkdir -p cfg serverprofiles\r\n[[ -f cfg/network.cfg ]] || curl -fsSL --remove-on-error -o cfg/network.cfg \"$NETWORK_URL\"\r\n[[ -f cfg/server.cfg ]] || curl -fsSL --remove-on-error -o cfg/server.cfg \"${NETWORK_URL%/*}/server.cfg\"\r\nchmod 644 cfg/network.cfg cfg/server.cfg\r\necho 'Installation completed.'",
+            "script": "#!/bin/bash\r\nset -eo pipefail\r\n\r\n## Arma 3 (Shared Workshop)\r\n## Author: nobodyshome\r\n## Original author: David Wolfe (Red-Thirten)\r\n## License: MIT License\r\n\r\napt -y update\r\napt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\r\n\r\nif [[ -z $STEAM_USER || $STEAM_USER == anonymous || -z $STEAM_PASS ]]; then\r\n    echo 'INSTALLATION ERROR: A valid Steam account is required.' >&2\r\n    exit 1\r\nfi\r\n\r\ncd /tmp\r\nmkdir -p /mnt/server/steamcmd /mnt/server/steamapps /mnt/server/Steam/steamapps/workshop\r\ncurl -fsSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\r\ntar -xzf steamcmd.tar.gz -C /mnt/server/steamcmd\r\ncd /mnt/server/steamcmd\r\nchown -R root:root /mnt/server\r\nexport HOME=/mnt/server\r\n\r\n# Install game server using SteamCMD\r\nread -ra flags <<< \"$STEAMCMD_EXTRA_FLAGS\"\r\nif ! ./steamcmd.sh +@ShutdownOnFailedCommand 1 +force_install_dir /mnt/server +login \"$STEAM_USER\" \"$STEAM_PASS\" +app_update \"$STEAMCMD_APPID\" \"${flags[@]}\" validate +quit 2>&1 | tee steamcmd.log ||\r\n   grep -Eiq 'ERROR!|FAILED \\(' steamcmd.log ||\r\n   ! grep -Eiq \"Success[.!] App '$STEAMCMD_APPID' (fully installed|already up to date)\" steamcmd.log; then\r\n    echo \"INSTALLATION ERROR: SteamCMD did not complete server app $STEAMCMD_APPID.\" >&2\r\n    exit 1\r\nfi\r\n\r\n# Set up 32 and 64 bit libraries\r\nmkdir -p /mnt/server/.steam/sdk{32,64}\r\ncp -v linux32/steamclient.so /mnt/server/.steam/sdk32/steamclient.so\r\ncp -v linux64/steamclient.so /mnt/server/.steam/sdk64/steamclient.so\r\n\r\ncd /mnt/server/\r\nmkdir -p cfg serverprofiles\r\n[[ -f cfg/network.cfg ]] || curl -fsSL --remove-on-error -o cfg/network.cfg \"$CFG_NETWORK_URL\"\r\n[[ -f cfg/server.cfg ]] || curl -fsSL --remove-on-error -o cfg/server.cfg \"$CFG_SERVER_URL\"\r\nchmod 644 cfg/network.cfg cfg/server.cfg\r\necho 'Installation completed.'",
             "container": "ghcr.io\/pterodactyl\/installers:debian_bookworm",
             "entrypoint": "\/bin\/bash"
         }
@@ -308,9 +308,19 @@
         },
         {
             "name": "[Advanced] network.cfg URL",
-            "description": "The installer downloads network.cfg from this URL and server.cfg from the same directory into cfg/. Existing files are preserved. Startup uses this URL to replace a missing cfg/network.cfg.",
-            "env_variable": "NETWORK_URL",
+            "description": "The installer and startup script download cfg/network.cfg from this URL only if the file is missing.",
+            "env_variable": "CFG_NETWORK_URL",
             "default_value": "https://raw.githubusercontent.com/pjhq/pterodactyl_arma3/main/config/network.cfg",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|url",
+            "field_type": "text"
+        },
+        {
+            "name": "[Advanced] server.cfg URL",
+            "description": "The installer downloads cfg/server.cfg from this URL only if the file is missing. The Panel applies server settings before each launch.",
+            "env_variable": "CFG_SERVER_URL",
+            "default_value": "https://raw.githubusercontent.com/pjhq/pterodactyl_arma3/main/config/server.cfg",
             "user_viewable": false,
             "user_editable": false,
             "rules": "required|url",

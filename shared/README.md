@@ -154,7 +154,7 @@ Edit these settings in the Panel's **Startup** tab. The [egg](egg-arma3-shared.j
 
 Use a single line without double quotes for the server name and join password. The join password is visible to users with access to these Startup settings.
 
-- **Configuration:** The installer downloads [network.cfg](../config/network.cfg) and [server.cfg](../config/server.cfg) from this repository's `main` branch into the server's `cfg/` directory. It preserves existing files. The Panel edits `cfg/server.cfg` before launch. Startup downloads `cfg/network.cfg` again if it is missing.
+- **Configuration:** Admins can set `CFG_NETWORK_URL` for [network.cfg](../config/network.cfg) and `CFG_SERVER_URL` for [server.cfg](../config/server.cfg) independently. Both default to this repository's `main` branch. Installation preserves existing files in `cfg/`. Startup restores a missing `network.cfg` and stops if `server.cfg` is missing.
 - **Resources:** Start with 3 GiB RAM and budget roughly 2 GiB more per headless client. Allow space for each server installation and size the shared volume for all distinct mods. Large missions and AI workloads need additional testing.
 - **Binary:** `SERVER_BINARY` defaults to `arma3server_x64`; use `arma3server` for 32-bit.
 - **Creator DLC and branches:** `CDLC=1` selects the `creatordlc` branch. Add the relevant folder to `MODIFICATIONS`. Custom `STEAMCMD_EXTRA_FLAGS` take precedence over the automatic branch selection at startup.
