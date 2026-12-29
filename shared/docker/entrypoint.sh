@@ -41,17 +41,30 @@ confirm_downloads() {
 run_steamcmd() {
     local install_dir=$1 attempt log=./steamcmd/steamcmd.log
     local -a status
+    local file monitor=''
+    local -A offsets=()
     shift
     for ((attempt=1; attempt<=STEAMCMD_ATTEMPTS; attempt++)); do
         if ((attempt > 1)); then
             echo "[UPDATE] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
             sleep 3
         fi
+        if [[ $1 == +workshop_download_item ]]; then
+            for file in {Steam,steamcmd}/logs/{workshop,content}_log.txt; do
+                offsets[$file]=$(stat -Lc %s "$file" 2>/dev/null || echo 0)
+            done
+            workshop_progress 200>&- &
+            monitor=$!
+        fi
         numactl --physcpubind=+0 ./steamcmd/steamcmd.sh \
             +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
             +force_install_dir "$install_dir" +login "$STEAM_USER" "$STEAM_PASS" \
             "$@" +quit </dev/null 2>&1 | tee "$log"
         status=("${PIPESTATUS[@]}")
+        if [[ -n $monitor ]]; then
+            kill "$monitor" 2>/dev/null || :
+            wait "$monitor" 2>/dev/null || :
+        fi
         ((status[1] == 0)) || return 1
         if grep -Eiq 'invalid password|password check for AppId|two.factor|steam guard code|no subscription|failed to log ?in|login failed|0x(202|212|606)\b' "$log"; then
             echo "[ERROR] SteamCMD reported an account, subscription or disk error. Check $log." >&2

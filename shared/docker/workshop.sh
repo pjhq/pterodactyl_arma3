@@ -7,6 +7,42 @@ CONTENT_DIR="$WORKSHOP_DIR/content/$GAME_ID"
 declare -a workshop_ids=() local_mods=()
 declare -A workshop_seen=()
 
+# Follow only new records from this attempt. SteamCMD's console can lag behind
+# its log files. Keep diagnostics separate from the log used to verify success.
+workshop_progress() {
+    local LC_ALL=C file size line item='' last=$SECONDS
+    local start='Starting Workshop download job \(([0-9]+)\)'
+    local done='Download item ([0-9]+) result: OK'
+    local rate='[Dd]ownload rate: ([0-9.]+ [KMGT]?bps)'
+    while sleep 1; do
+        for file in "${!offsets[@]}"; do
+            [[ -f $file ]] || continue
+            size=$(stat -Lc %s "$file" 2>/dev/null) || continue
+            ((size < offsets[$file])) && offsets[$file]=0
+            ((size > offsets[$file])) || continue
+            while IFS= read -r line; do
+                ((offsets[$file]+=${#line}+1))
+                if [[ $line =~ $start ]]; then
+                    item=${BASH_REMATCH[1]}
+                    echo "[WORKSHOP] Downloading item $item."
+                elif [[ $line =~ $done ]]; then
+                    echo "[WORKSHOP] Item ${BASH_REMATCH[1]} confirmed by Steam."
+                    item=''
+                elif [[ $line =~ $rate ]]; then
+                    echo "[WORKSHOP] Steam download rate: ${BASH_REMATCH[1]}"
+                else
+                    continue
+                fi
+                last=$SECONDS
+            done < <(tail -c "+$((offsets[$file]+1))" "$file" 2>/dev/null)
+        done
+        if ((SECONDS - last >= 30)); then
+            echo "[WORKSHOP] Waiting for SteamCMD${item:+ on item $item}. No new progress in the last 30s."
+            last=$SECONDS
+        fi
+    done
+}
+
 # Keep the launch order for each role, but only download each ID once.
 parse_mods() {
     local role=$1 list=$2 entry id result=''

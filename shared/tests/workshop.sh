@@ -57,6 +57,10 @@ if [[ ${SCENARIO:-} == failed ]]; then
 fi
 if [[ ! -e retried ]]; then
     touch retried
+    mkdir -p steamcmd/logs
+    echo 'Starting Workshop download job (11)' >> steamcmd/logs/workshop_log.txt
+    echo 'Current download rate: 219.685 Mbps' >> steamcmd/logs/content_log.txt
+    sleep 2
     echo 'ERROR! Timeout downloading item 11' >&2
     exit 0
 fi
@@ -96,7 +100,9 @@ export MOD_FILE=modlist.html MODIFICATIONS='@11;vn;@custom;mods/11' SERVERMODS='
 if [[ -z ${STARTUP:-} ]]; then
     export STARTUP='./{{SERVER_BINARY}} -profiles=./serverprofiles -cfg=./cfg/network.cfg -config=./cfg/server.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}'
 fi
-/entrypoint.sh
+/entrypoint.sh | tee startup.log
+grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
+grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
 [[ $(wc -l < invocations) == 3 ]]
 [[ $(grep -Fc '+workshop_download_item 107410 11 +workshop_download_item 107410 22 +workshop_download_item 107410 33 +workshop_download_item 107410 44 +quit' invocations) == 2 ]]
 grep -Fx -- '-mod=mods/11;vn;@custom;mods/22;' server.args
