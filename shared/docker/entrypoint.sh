@@ -17,7 +17,7 @@ run_steamcmd() {
     shift
     for ((attempt=1; attempt<=STEAMCMD_ATTEMPTS; attempt++)); do
         if ((attempt > 1)); then
-            echo "[UPDATE] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
+            echo "[WORKSHOP] [SERVER] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
             sleep 3
         fi
         ./steamcmd/steamcmd.sh \
@@ -27,7 +27,7 @@ run_steamcmd() {
         status=("${PIPESTATUS[@]}")
         ((status[1] == 0)) || return 1
         if grep -Eiq 'invalid password|password check for AppId|two.factor|steam guard code|no subscription|failed to log ?in|login failed|0x(202|212|606)\b' "$log"; then
-            echo "[ERROR] SteamCMD reported an account, subscription or disk error. Check $log." >&2
+            echo "[WORKSHOP] [ERROR] SteamCMD reported an account, subscription or disk error. Check $log." >&2
             return 1
         fi
         # SteamCMD sometimes reports item failures while returning zero.
@@ -37,7 +37,7 @@ run_steamcmd() {
             return 0
         fi
     done
-    echo "[ERROR] SteamCMD update failed. Server startup cancelled. Check $log." >&2
+    echo "[WORKSHOP] [ERROR] SteamCMD update failed. Server startup cancelled. Check $log." >&2
     return 1
 }
 
@@ -51,12 +51,12 @@ update_server() {
     if [[ $VALIDATE_SERVER == 1 ]]; then
         flags+=(validate)
     fi
-    echo "[UPDATE] Checking server app $STEAMCMD_APPID..."
-    run_steamcmd /home/container +app_update "$STEAMCMD_APPID" "${flags[@]}"
+    echo "[WORKSHOP] [SERVER] Checking server app $STEAMCMD_APPID..."
+    track_server_update "${flags[@]}"
 }
 
 if [[ -z $VALIDATE_SERVER || -z $STARTUP || -z $UPDATE_SERVER || -z $UPDATE_MODS ]]; then
-    echo "[ERROR] Missing startup settings. Check the installed Arma 3 egg." >&2
+    echo "[WORKSHOP] [ERROR] Missing startup settings. Check the installed Arma 3 egg." >&2
     exit 1
 fi
 
@@ -69,12 +69,12 @@ if [[ ! -L mods ]]; then
     ln -sT "Steam/steamapps/workshop/content/$GAME_ID" mods || exit 1
 fi
 if [[ ! mods -ef $CONTENT_DIR ]]; then
-    echo "[ERROR] The mods symlink does not resolve to $CONTENT_DIR." >&2
+    echo "[WORKSHOP] [ERROR] The mods symlink does not resolve to $CONTENT_DIR." >&2
     exit 1
 fi
 
 if [[ ! -x ./$SERVER_BINARY ]]; then
-    echo "[ERROR] Missing or non-executable Arma 3 server binary: $SERVER_BINARY" >&2
+    echo "[WORKSHOP] [ERROR] Missing or non-executable Arma 3 server binary: $SERVER_BINARY" >&2
     exit 1
 fi
 
@@ -82,7 +82,7 @@ LOG_FILE="./serverprofiles/rpt/arma3server_$(date '+%m_%d_%Y_%H%M%S').rpt"
 mkdir -p ./serverprofiles/rpt || exit 1
 
 if [[ $CLEAR_CACHE == 1 ]]; then
-    echo "[STARTUP] Clearing headless client profiles..."
+    echo "[WORKSHOP] [STARTUP] Clearing headless client profiles..."
     for profileDir in ./serverprofiles/home/*; do
         [[ $profileDir == ./serverprofiles/home/Player ]] && continue
         rm -rf -- "$profileDir"
@@ -90,11 +90,11 @@ if [[ $CLEAR_CACHE == 1 ]]; then
 fi
 
 if [[ ! -f ./cfg/server.cfg ]]; then
-    echo "[ERROR] Missing cfg/server.cfg. Check the server installation." >&2
+    echo "[WORKSHOP] [ERROR] Missing cfg/server.cfg. Check the server installation." >&2
     exit 1
 fi
 if [[ ! -f ./cfg/network.cfg ]]; then
-    echo "[STARTUP] Downloading missing cfg/network.cfg..."
+    echo "[WORKSHOP] [STARTUP] Downloading missing cfg/network.cfg..."
     curl -fsSL --remove-on-error "$CFG_NETWORK_URL" -o ./cfg/network.cfg || exit 1
 fi
 
@@ -128,10 +128,10 @@ for ((i=1; i<=HC_NUM; i++)); do
     else
         "${client[@]}" &
     fi
-    echo "[STARTUP] Headless client $i launched."
+    echo "[WORKSHOP] [STARTUP] Headless client $i launched."
 done
 
-echo "[STARTUP] ${command[*]}"
+echo "[WORKSHOP] [STARTUP] ${command[*]}"
 if [[ $STARTUP_PARAMS == *-noLogs* ]]; then
     exec "${command[@]}"
 else

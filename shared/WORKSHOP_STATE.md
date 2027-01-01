@@ -61,12 +61,12 @@ Announce mode, reason and count before SteamCMD. Report completion only after
 saving state. Examples from different starts:
 
 ```text
-[WORKSHOP] FULL PASS — 42/42 items: at least 10 days since last full update.
-[WORKSHOP] FULL PASS complete — 42/42 items checked.
-[WORKSHOP] FULL PASS — 42/42 items: at least 5 days since previous server start.
-[WORKSHOP] FULL PASS — 42/42 items: Steam metadata unavailable.
-[WORKSHOP] Incremental update — 2/42 items.
-[WORKSHOP] Up to date — 0/42 items; skipping Workshop SteamCMD.
+[WORKSHOP] [CHECK] FULL PASS — 42/42 items: at least 10 days since last full update.
+[WORKSHOP] [CHECK] FULL PASS complete — 42/42 items checked.
+[WORKSHOP] [CHECK] FULL PASS — 42/42 items: at least 5 days since previous server start.
+[WORKSHOP] [CHECK] FULL PASS — 42/42 items: Steam metadata unavailable.
+[WORKSHOP] [CHECK] Incremental update — 2/42 items.
+[WORKSHOP] [CHECK] Up to date — 0/42 items; skipping Workshop SteamCMD.
 ```
 
 ## Offline acceptance tests

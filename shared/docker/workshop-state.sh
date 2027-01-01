@@ -69,7 +69,7 @@ plan_workshop() {
     [[ ${VALIDATE_MODS:-} == 1 ]] && reason="validation requested"
     : > "$work/metadata" || return 1
     if ! fetch_metadata; then
-        echo "[WARNING] Steam metadata unavailable; using IDs for unavailable titles." >&2
+        echo "[WORKSHOP] [WARNING] Steam metadata unavailable; using IDs for unavailable titles." >&2
         reason=${reason:-Steam metadata unavailable}
     fi
     while IFS=$'\t' read -r id stamp title; do
@@ -92,16 +92,16 @@ plan_workshop() {
 
     full_count=0
     if [[ -n $reason ]]; then
-        echo "[WORKSHOP] FULL PASS — $total/$total items: $reason."
+        echo "[WORKSHOP] [CHECK] FULL PASS — $total/$total items: $reason."
         last_full=$now
         full_count=$total
     elif (( ${#selected[@]} )); then
-        echo "[WORKSHOP] Incremental update — ${#selected[@]}/$total items."
+        echo "[WORKSHOP] [CHECK] Incremental update — ${#selected[@]}/$total items."
     else
-        echo "[WORKSHOP] Up to date — 0/$total items; skipping Workshop SteamCMD."
+        echo "[WORKSHOP] [CHECK] Up to date — 0/$total items; skipping Workshop SteamCMD."
     fi
     if (( ${#selected[@]} )); then
-        WORKSHOP_METADATA="$work/metadata" bash /workshop-session.sh "${selected[@]}" || return 1
+        track_workshop_update "${selected[@]}" || return 1
         last_update=$now
     fi
     jq -Rn --argjson now "$now" --argjson update "$last_update" --argjson full "$last_full" '
@@ -117,6 +117,6 @@ save_workshop_state() {
     cat "$work/next" > "$state_tmp" && mv -fT -- "$state_tmp" "$state" || return 1
     state_tmp=''
     if (( full_count )); then
-        echo "[WORKSHOP] FULL PASS complete — $full_count/$full_count items checked."
+        echo "[WORKSHOP] [CHECK] FULL PASS complete — $full_count/$full_count items checked."
     fi
 }

@@ -9,7 +9,7 @@ rate='[Dd]ownload rate: ([0-9]+([.][0-9]+)?) ([KMGT]?bps)'
 stall=300
 
 fail() {
-    echo "[ERROR] $1" | tee -a steamcmd/steamcmd.log >&2
+    echo "[WORKSHOP] [ERROR] $1" | tee -a steamcmd/steamcmd.log >&2
     return 1
 }
 
@@ -44,7 +44,7 @@ check_progress() {
                 if [[ $line =~ $rate ]]; then
                     result="${BASH_REMATCH[1]} ${BASH_REMATCH[3]}"
                     if [[ ${BASH_REMATCH[1]} =~ [1-9] ]]; then
-                        echo "[WORKSHOP] Steam download rate: $result"
+                        echo "[WORKSHOP] [DOWNLOAD] Steam download rate: $result"
                         last=$SECONDS
                         report=$SECONDS
                     fi
@@ -62,7 +62,7 @@ check_progress() {
         return 1
     fi
     if (( SECONDS - report >= 90 )); then
-        echo "[WORKSHOP] Waiting for Steam progress on item $id."
+        echo "[WORKSHOP] [DOWNLOAD] Waiting for Steam progress on item $id."
         report=$SECONDS
     fi
     return 0
@@ -95,7 +95,7 @@ response() {
 monitor() {
     local row done_bytes total next level scale precision
     local -a units=(bytes KB MB GB TB PB EB)
-    echo "[WORKSHOP] Item $id: command timed out; monitoring the existing job."
+    echo "[WORKSHOP] [WARNING] Item $id: command timed out; monitoring the existing job."
     while true; do
         echo 'workshop_status 107410' >&"$input" || return 1
         response 60 || return 1
@@ -120,7 +120,7 @@ monitor() {
                     (( scale *= 1000, ++level ))
                 done
                 precision=$((level == 0 ? 0 : 2))
-                LC_ALL=en_US.UTF-8 printf "[WORKSHOP] Item %s: %'.*f/%'.*f %s (%s%%)\n" "$id" \
+                LC_ALL=en_US.UTF-8 printf "[WORKSHOP] [DOWNLOAD] Item %s: %'.*f/%'.*f %s (%s%%)\n" "$id" \
                     "$precision" "${received}e-$((3*level))" "$precision" "${total}e-$((3*level))" "${units[level]}" \
                     "$(awk -v n="$received" -v t="$total" 'BEGIN {printf "%.1f", 100*n/t}')"
             fi
@@ -145,7 +145,7 @@ download() {
             read -r "inode[$file]" "offset[$file]" < <(stat -c '%i %s' "$file")
         fi
     done
-    echo "[WORKSHOP] Downloading item $id${titles[$id]}."
+    echo "[WORKSHOP] [DOWNLOAD] Downloading item $id${titles[$id]}."
     echo "workshop_download_item 107410 $id$validate" >&"$input" || return 1
     response 7200 || return 1
     if [[ $reply =~ $timeout$boundary && ${reply/"$timeout"/} != *ERROR!* ]]; then
@@ -200,7 +200,7 @@ session() {
         id=${ids[index]}
         download || return 1
         (( ++index ))
-        echo "[WORKSHOP] Item $id${titles[$id]} downloaded successfully. ($index/${#ids[@]})"
+        echo "[WORKSHOP] [DOWNLOAD] Item $id${titles[$id]} downloaded successfully. ($index/${#ids[@]})"
     done
 }
 
@@ -216,10 +216,10 @@ permanent=0
 trap 'exit 1' TERM INT HUP
 trap 'shutdown' EXIT
 trap '' PIPE
-echo "[WORKSHOP] Checking $# items in one SteamCMD session."
+echo "[WORKSHOP] [CHECK] Checking $# items in one SteamCMD session."
 for (( attempt=1; attempt<=STEAMCMD_ATTEMPTS; attempt++ )); do
     if (( attempt > 1 )); then
-        echo "[UPDATE] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
+        echo "[WORKSHOP] [DOWNLOAD] Retrying SteamCMD ($attempt/$STEAMCMD_ATTEMPTS)..."
         sleep 3
     fi
     session

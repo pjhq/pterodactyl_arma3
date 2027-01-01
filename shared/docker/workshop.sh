@@ -1,6 +1,7 @@
 #!/bin/bash
 # Sourced by entrypoint.sh from /home/container.
 source /workshop-state.sh || return 1
+source /steam-versions.sh || return 1
 
 GAME_ID=107410
 WORKSHOP_DIR=/home/container/Steam/steamapps/workshop
@@ -37,7 +38,7 @@ parse_mods() {
         else
             entry=${entry#./}
             if [[ $role == OPTIONALMODS ]] || ! valid_local_mod "$entry"; then
-                echo "[ERROR] Invalid $role entry: $entry" >&2
+                echo "[WORKSHOP] [ERROR] Invalid $role entry: $entry" >&2
                 return 1
             fi
             local_mods+=("$entry")
@@ -58,7 +59,7 @@ collect_mods() {
                 client_list+="${id#*id=};"
             done < <(grep -oE '[?&]id=[1-9][0-9]*' -- "$MOD_FILE")
         else
-            echo "[WARNING] Invalid launcher preset: $MOD_FILE. Using manual mods."
+            echo "[WORKSHOP] [WARNING] Invalid launcher preset: $MOD_FILE. Using manual mods."
         fi
     fi
     parse_mods CLIENT_MODS "$client_list" || return 1
@@ -68,16 +69,16 @@ collect_mods() {
 
 check_workshop() {
     command -v flock >/dev/null && command -v mountpoint >/dev/null || {
-        echo "[ERROR] Shared Workshop requires util-linux (flock and mountpoint)." >&2
+        echo "[WORKSHOP] [ERROR] Shared Workshop requires util-linux (flock and mountpoint)." >&2
         return 1
     }
     if ! mountpoint -q "$WORKSHOP_DIR" || [[ ! -w $WORKSHOP_DIR ]]; then
-        echo "[ERROR] Missing or unwritable shared mount: $WORKSHOP_DIR" >&2
+        echo "[WORKSHOP] [ERROR] Missing or unwritable shared mount: $WORKSHOP_DIR" >&2
         return 1
     fi
     if [[ -e mods || -L mods ]]; then
         if [[ ! -L mods || $(readlink -m mods) != "$CONTENT_DIR" ]]; then
-            echo "[ERROR] /home/container/mods conflicts with the Workshop link. Leaving it untouched." >&2
+            echo "[WORKSHOP] [ERROR] /home/container/mods conflicts with the Workshop link. Leaving it untouched." >&2
             return 1
         fi
     fi
@@ -94,7 +95,7 @@ lowercase_mod() {
         dst=${src%/*}/${name,,}
         if [[ -e $dst || -L $dst ]]; then
             [[ $src -ef $dst ]] && continue
-            echo "[ERROR] Case conflict: $src and $dst" >&2
+            echo "[WORKSHOP] [ERROR] Case conflict: $src and $dst" >&2
             return 1
         fi
         mv -T -- "$src" "$dst" || return 1
@@ -116,7 +117,7 @@ sync_keys() {
             target="$stage/ws_107410_${name,,}"
             if [[ -f $target ]]; then
                 cmp -s -- "$key" "$target" || {
-                    echo "[ERROR] Conflicting Workshop keys: $name" >&2
+                    echo "[WORKSHOP] [ERROR] Conflicting Workshop keys: $name" >&2
                     return 1
                 }
             else
@@ -135,9 +136,9 @@ sync_keys() {
 }
 
 prepare_workshop() (
-    echo "[WORKSHOP] Waiting for shared update lock..."
+    echo "[WORKSHOP] [LOCK] Waiting for shared update lock..."
     flock -x 200 || exit 1
-    echo "[WORKSHOP] Lock acquired."
+    echo "[WORKSHOP] [LOCK] Lock acquired."
     work=$(mktemp -d) || exit 1
     state_tmp=''
     trap 'rm -rf -- "$work"; if [[ -n $state_tmp ]]; then rm -f -- "$state_tmp"; fi' EXIT
@@ -152,7 +153,7 @@ prepare_workshop() (
     for id in "${workshop_ids[@]}"; do
         item="$CONTENT_DIR/$id"
         if [[ ! -d $item || -z $(find "$item" -type f -print -quit) ]]; then
-            echo "[ERROR] Missing or empty Workshop item: $id" >&2
+            echo "[WORKSHOP] [ERROR] Missing or empty Workshop item: $id" >&2
             exit 1
         fi
         if [[ $MODS_LOWERCASE == 1 || $UPDATE_MODS == 1 ]]; then

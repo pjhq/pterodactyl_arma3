@@ -155,6 +155,18 @@ Five minutes without observed progress or two hours on one item ends the attempt
 
 The two automatic update switches are independent. Both default to `1`. When both are enabled, startup checks the dedicated server (`233780`) first, then starts a separate SteamCMD session for Workshop items (`107410`) if needed. Steam keeps its download state in `appworkshop_107410.acf` inside the shared mount.
 
+After a successful SteamCMD session, startup compares installed Workshop manifest IDs or the server's `steamapps/appmanifest_233780.acf` build ID with their values before the first attempt. Use these lines for update notifications:
+
+```text
+[WORKSHOP] [UPDATE] Updated item 450814997 (CBA_A3).
+[WORKSHOP] [UPDATE] Updated item 450814997.
+[WORKSHOP] [SERVER] Updated server app 233780.
+```
+
+Console consumers should match `[WORKSHOP] [UPDATE] Updated item ` for changed mods. `[DOWNLOAD]` tracks progress, `[CHECK]` covers selection and counts, `[LOCK]` tracks shared access, and `[SERVER]` covers the dedicated server build. Other script messages use `[STARTUP]`, `[WARNING]` or `[ERROR]` after `[WORKSHOP]`. SteamCMD and Arma output passes through unchanged.
+
+The title is optional. `Unchanged` includes validation and repairs that preserve the version. `Installed` means a new Workshop item had neither a prior entry nor a content directory. `Unknown` means the comparison was inconclusive, including a missing prior server build. Skipped items emit no result. Only the server that changes a shared item reports its update. Run `bash shared/tests/steam-versions.sh` from the repository root for offline checks.
+
 | `UPDATE_SERVER` | `UPDATE_MODS` | Startup behaviour |
 | --- | --- | --- |
 | `1` | `1` | Update the game and selected Workshop mods. |

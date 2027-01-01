@@ -155,11 +155,14 @@ fi
 /entrypoint.sh | tee startup.log
 grep -F 'FULL PASS — 4/4 items: missing workshop_state.json' startup.log
 grep -F 'FULL PASS complete' startup.log
-grep -Fx '[WORKSHOP] Downloading item 22 (Example Mod).' startup.log
-grep -Fx '[WORKSHOP] Item 22 (Example Mod) downloaded successfully. (2/4)' startup.log
-grep -Fx '[WORKSHOP] Item 44 downloaded successfully. (4/4)' startup.log
-grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
-grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
+grep -Fx '[WORKSHOP] [LOCK] Lock acquired.' startup.log
+grep -Fx '[WORKSHOP] [SERVER] Checking server app 233780...' startup.log
+grep -Fx '[WORKSHOP] [CHECK] Checking 4 items in one SteamCMD session.' startup.log
+grep -Fx '[WORKSHOP] [DOWNLOAD] Downloading item 22 (Example Mod).' startup.log
+grep -Fx '[WORKSHOP] [DOWNLOAD] Item 22 (Example Mod) downloaded successfully. (2/4)' startup.log
+grep -Fx '[WORKSHOP] [DOWNLOAD] Item 44 downloaded successfully. (4/4)' startup.log
+grep -Fx '[WORKSHOP] [DOWNLOAD] Downloading item 11.' startup.log
+grep -Fx '[WORKSHOP] [DOWNLOAD] Steam download rate: 219.685 Mbps' startup.log
 grep -F '16.56/16.83 GB (98.4%)' startup.log
 [[ $(wc -l < invocations) == 3 ]]
 [[ $(awk '/^workshop_download_item/ {print $3}' commands | paste -sd, -) == 11,22,22,33,44 ]]
@@ -198,7 +201,7 @@ if grep -Fq 'launcher preset' missing.log; then exit 1; fi
 grep -Fxq -- '-mod=mods/22;' server.args
 echo 'Not a launcher preset' > invalid.html
 MOD_FILE=invalid.html /entrypoint.sh > invalid.log 2>&1
-grep -Fxq '[WARNING] Invalid launcher preset: invalid.html. Using manual mods.' invalid.log
+    grep -Fxq '[WORKSHOP] [WARNING] Invalid launcher preset: invalid.html. Using manual mods.' invalid.log
 grep -Fxq -- '-mod=mods/22;' server.args
 
 # Each update type can run alone, including its own validation flag.
@@ -221,7 +224,7 @@ for scenario in partial failed login_only; do
     fi
     grep -Fq 'Server startup cancelled' failure.log
     if [[ $scenario == partial ]]; then
-        grep -Fxq '[ERROR] SteamCMD did not confirm Workshop item 22' failure.log
+        grep -Fxq '[WORKSHOP] [ERROR] SteamCMD did not confirm Workshop item 22' failure.log
     fi
     [[ ! -e server.args && ! -e client.args && ! -e 'keys/ws_107410_key 11.bikey' ]]
     flock -n "$workshop/.update.lock" true
