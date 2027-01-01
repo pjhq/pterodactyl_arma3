@@ -18,9 +18,10 @@ RUN         test "$(dpkg --print-architecture)" = amd64 \
                 tzdata \
                 locales \
                 iproute2 \
+                net-tools \
                 gettext-base \
                 ca-certificates \
-                python3-minimal \
+                jq \
                 util-linux \
                 libssl3t64 \
                 lib32gcc-s1 \
@@ -36,6 +37,7 @@ RUN         test "$(dpkg --print-architecture)" = amd64 \
                 libtbbmalloc2 \
                 libtbbmalloc2:i386 \
                 tini \
+            && test -x /sbin/ifconfig \
             && rm -rf /var/lib/apt/lists/*
 
 ## Configure locale
@@ -53,7 +55,7 @@ ENV         USER=container HOME=/home/container
 WORKDIR     /home/container
 
 ## Install the shared Workshop entrypoint
-COPY        --chown=container:container ./entrypoint.sh ./workshop.sh ./workshop-session.sh ./workshop.py /
+COPY        --chown=container:container ./entrypoint.sh ./workshop.sh ./workshop-state.sh ./workshop-session.sh /
 RUN         chmod +x /entrypoint.sh && command -v flock && command -v mountpoint
 
 ## Start with Tini to pass future stop signals correctly

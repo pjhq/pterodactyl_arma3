@@ -1,5 +1,6 @@
 #!/bin/bash
 # Sourced by entrypoint.sh from /home/container.
+source /workshop-state.sh || return 1
 
 GAME_ID=107410
 WORKSHOP_DIR=/home/container/Steam/steamapps/workshop
@@ -138,20 +139,15 @@ prepare_workshop() (
     flock -x 200 || exit 1
     echo "[WORKSHOP] Lock acquired."
     work=$(mktemp -d) || exit 1
-    trap 'rm -rf -- "$work"' EXIT
+    state_tmp=''
+    trap 'rm -rf -- "$work"; if [[ -n $state_tmp ]]; then rm -f -- "$state_tmp"; fi' EXIT
     mkdir -p "$CONTENT_DIR" || exit 1
 
     # Serialize the game login too, since servers may use the same account.
     if [[ $UPDATE_SERVER == 1 ]]; then
         update_server || exit 1
     fi
-    if [[ $UPDATE_MODS == 1 && ${#workshop_ids[@]} -gt 0 ]]; then
-        case ${WORKSHOP_DOWNLOADER:-bash} in
-            bash) bash /workshop-session.sh "${workshop_ids[@]}" || exit 1 ;;
-            python) python3 -I -u /workshop.py "${workshop_ids[@]}" || exit 1 ;;
-            *) echo "[ERROR] WORKSHOP_DOWNLOADER must be bash or python." >&2; exit 1 ;;
-        esac
-    fi
+    plan_workshop || exit 1
 
     for id in "${workshop_ids[@]}"; do
         item="$CONTENT_DIR/$id"
@@ -169,4 +165,5 @@ prepare_workshop() (
         done
     fi
     sync_keys || exit 1
+    save_workshop_state || exit 1
 ) 200>>"$WORKSHOP_DIR/.update.lock"

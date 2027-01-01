@@ -145,7 +145,7 @@ download() {
             read -r "inode[$file]" "offset[$file]" < <(stat -c '%i %s' "$file")
         fi
     done
-    echo "[WORKSHOP] Downloading item $id."
+    echo "[WORKSHOP] Downloading item $id${titles[$id]}."
     echo "workshop_download_item 107410 $id$validate" >&"$input" || return 1
     response 7200 || return 1
     if [[ $reply =~ $timeout$boundary && ${reply/"$timeout"/} != *ERROR!* ]]; then
@@ -200,11 +200,15 @@ session() {
         id=${ids[index]}
         download || return 1
         (( ++index ))
-        echo "[WORKSHOP] Item $id downloaded successfully. ($index/${#ids[@]})"
+        echo "[WORKSHOP] Item $id${titles[$id]} downloaded successfully. ($index/${#ids[@]})"
     done
 }
 
 ids=("$@")
+declare -A titles=()
+while IFS=$'\t' read -r key timestamp title; do
+    [[ $key =~ ^[1-9][0-9]*$ && -n $title ]] && titles[$key]=" ($title)"
+done < "${WORKSHOP_METADATA:-/dev/null}"
 validate=''
 [[ ${VALIDATE_MODS:-} == 1 ]] && validate=' validate'
 index=0

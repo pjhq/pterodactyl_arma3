@@ -18,6 +18,21 @@ done
 workshop=Steam/steamapps/workshop
 [[ $(findmnt -n -o FSTYPE --mountpoint "$workshop") == tmpfs && ! -e steamcmd ]]
 mkdir steamcmd keys cfg
+cat > steamcmd/curl <<'EOF'
+#!/bin/bash
+if [[ ${!#} == https://api.steampowered.com/* ]]; then
+    if [[ ${STATE_TEST:-} == 1 ]]; then
+        echo '{"response":{"publishedfiledetails":[{"publishedfileid":"22","result":1,"time_updated":123},{"publishedfileid":"33","result":1,"time_updated":234}]}}'
+        exit 0
+    fi
+    [[ $* == *'itemcount=4&publishedfileids[0]=11&publishedfileids[1]=22'* ]] || exit 22
+    echo '{"response":{"publishedfiledetails":[{"publishedfileid":"22","result":1,"title":"Example\nMod"},{"publishedfileid":"11","result":9}]}}'
+else
+    exec /usr/bin/curl "$@"
+fi
+EOF
+chmod +x steamcmd/curl
+export PATH="$PWD/steamcmd:$PATH"
 # Every SteamCMD launch should inherit the container's allowed CPUs.
 grep '^Cpus_allowed_list:' /proc/self/status > expected-affinity
 mkfifo client.ready
@@ -138,8 +153,10 @@ if [[ -z ${STARTUP:-} ]]; then
     export STARTUP='./{{SERVER_BINARY}} -profiles=./serverprofiles -cfg=./cfg/network.cfg -config=./cfg/server.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}'
 fi
 /entrypoint.sh | tee startup.log
-grep -Fx '[WORKSHOP] Downloading item 22.' startup.log
-grep -Fx '[WORKSHOP] Item 22 downloaded successfully. (2/4)' startup.log
+grep -F 'FULL PASS — 4/4 items: missing workshop_state.json' startup.log
+grep -F 'FULL PASS complete' startup.log
+grep -Fx '[WORKSHOP] Downloading item 22 (Example Mod).' startup.log
+grep -Fx '[WORKSHOP] Item 22 (Example Mod) downloaded successfully. (2/4)' startup.log
 grep -Fx '[WORKSHOP] Item 44 downloaded successfully. (4/4)' startup.log
 grep -Fx '[WORKSHOP] Downloading item 11.' startup.log
 grep -Fx '[WORKSHOP] Steam download rate: 219.685 Mbps' startup.log
@@ -215,18 +232,6 @@ sed 's/^stall=300$/stall=2/' /workshop-session.sh > short-session.sh
 if SCENARIO=stale STEAMCMD_ATTEMPTS=1 flock "$workshop/.update.lock" \
     timeout 10 bash short-session.sh 22 > stale.log 2>&1; then exit 1; fi
 grep -Fq 'Item 22 stalled' stale.log
-SCENARIO=stale python3 -I - <<'PY'
-import sys
-sys.path.insert(0, "/")
-import workshop
-workshop.STALL = 2
-cmd = ["./steamcmd/steamcmd.sh", "+@ShutdownOnFailedCommand", "0", "+@NoPromptForPassword", "1",
-       "+force_install_dir", "/home/container/Steam", "+login", "test", "test"]
-import fcntl
-with open("Steam/steamapps/workshop/.update.lock", "a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    assert not workshop.run(cmd, ["22"], 1)
-PY
 for scenario in denied cancel; do
     before=$(wc -l < invocations)
     if SCENARIO=$scenario UPDATE_MODS=1 /entrypoint.sh > failure.log 2>&1; then exit 1; fi
@@ -240,6 +245,48 @@ count=$(wc -l < invocations)
 if MODIFICATIONS=99 /entrypoint.sh; then exit 1; fi
 flock -n "$workshop/.update.lock" true
 [[ -f 'keys/ws_107410_key 22.bikey' ]]
+(
+    export STATE_TEST=1 UPDATE_MODS=1 MODIFICATIONS='22;33'
+    state=workshop_state.json
+    edit_state() {
+        jq "$1" "$state" > edited.json
+        mv edited.json "$state"
+    }
+    echo invalid > "$state"
+    /entrypoint.sh > state.log
+    grep -F 'FULL PASS — 2/2 items: invalid' state.log
+    jq -e '.items["22"].time_updated == 123 and .last_update == .last_full_update' "$state"
+    : > commands
+    /entrypoint.sh > state.log
+    grep -F 'skipping Workshop SteamCMD' state.log
+    [[ ! -s commands ]]
+    edit_state '.items["22"].time_updated = 122'
+    cp "$state" saved.json
+    if SCENARIO=failed STEAMCMD_ATTEMPTS=1 /entrypoint.sh > state.log 2>&1; then exit 1; fi
+    cmp saved.json "$state"
+    : > commands
+    /entrypoint.sh > state.log
+    grep -F 'Incremental update — 1/2' state.log
+    [[ $(awk '/^workshop_download_item/ {print $3}' commands) == 22 ]]
+    rm -r mods/33
+    : > commands
+    /entrypoint.sh > state.log
+    [[ $(awk '/^workshop_download_item/ {print $3}' commands) == 33 ]]
+    edit_state '.last_full_update -= 864000'
+    /entrypoint.sh > state.log
+    grep -F 'FULL PASS — 2/2 items: at least 10 days' state.log
+    edit_state '.last_start -= 432000 | .last_update = .last_start | .last_full_update = .last_start'
+    cp "$state" old.json
+    /entrypoint.sh > state.log
+    grep -F 'FULL PASS — 2/2 items: at least 5 days' state.log
+    mv old.json "$state"
+    UPDATE_MODS=0 /entrypoint.sh > state.log
+    jq -e '.full_pending' "$state"
+    /entrypoint.sh > state.log
+    grep -F 'FULL PASS — 2/2 items: full pass pending' state.log
+    STATE_TEST=0 /entrypoint.sh > state.log
+    grep -F 'FULL PASS — 2/2 items: Steam metadata unavailable' state.log
+)
 rm cfg/server.cfg server.args
 if /entrypoint.sh; then exit 1; fi
 [[ ! -e server.args ]]

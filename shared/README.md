@@ -141,13 +141,19 @@ On every start, the server synchronises Workshop `.bikey` files into its own `ke
 
 ## Updates
 
-The console shows the current Workshop ID and Steam's reported download rate. After 90 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
+The Bash downloader uses `curl` and `jq` to look up titles and update timestamps in batches of up to 100 IDs via Steam's public API. The console shows `Downloading item 450814997 (CBA_A3).` and includes the title again on success. Missing titles or API failures leave the ID alone.
+
+Each server keeps [its own update history](WORKSHOP_STATE.md) in `/home/container/workshop_state.json`. On startup, SteamCMD checks new, missing, empty or changed items and those without a reliable timestamp. If everything is current, startup skips the Workshop SteamCMD session.
+
+**To force a full pass**, delete `workshop_state.json` while the server is stopped and start it with `UPDATE_MODS=1`. A missing or invalid file, 10 days since the last full pass, 5 days since the previous start, a failed API request or `VALIDATE_MODS=1` triggers a `FULL PASS` message with the reason and item count. This checks all configured items; SteamCMD only validates files if requested. These checks run at startup and never restart a running server.
+
+The console also shows Steam's reported download rate. After 90 seconds without a report, a waiting message confirms SteamCMD is still running. It doesn't guarantee data is transferring.
 
 **Large downloads can continue after SteamCMD reports a five-minute command timeout.** Leave the server running. The updater keeps the same SteamCMD session and shared lock open, checks `workshop_status` every 15 seconds and shows percentages when Steam provides byte counts. It waits for a fresh success record for that item, installed status and files in `content/` before requesting the next item. Stopping the server can discard partial downloads.
 
 Five minutes without observed progress or two hours on one item ends the attempt. Recoverable failures retry from the first unconfirmed item. Account, subscription and disk errors stop startup immediately. A command timeout alone doesn't consume a retry.
 
-The two automatic update switches are independent. Both default to `1`. When both are enabled, startup checks the dedicated server (`233780`), then checks all selected Workshop items (`107410`) in a separate SteamCMD session. Steam keeps its download state in `appworkshop_107410.acf` inside the shared mount.
+The two automatic update switches are independent. Both default to `1`. When both are enabled, startup checks the dedicated server (`233780`) first, then starts a separate SteamCMD session for Workshop items (`107410`) if needed. Steam keeps its download state in `appworkshop_107410.acf` inside the shared mount.
 
 | `UPDATE_SERVER` | `UPDATE_MODS` | Startup behaviour |
 | --- | --- | --- |
@@ -227,7 +233,7 @@ RConPort 2307
 
 The [runtime image](docker/Dockerfile) uses Debian 13 (`trixie-slim`) on `linux/amd64`, with i386 libraries for SteamCMD and 32-bit Arma. The egg runs installation separately in `ghcr.io/pterodactyl/installers:debian_bookworm`.
 
-Workshop downloads use [Bash](docker/workshop-session.sh) by default. Set `WORKSHOP_DOWNLOADER=python` in the container environment before startup to select the [Python fallback](docker/workshop.py). Both show the completed mod count after each success and resume at the failed item on retry. The downloader stays the same throughout a batch.
+The [Bash downloader](docker/workshop-session.sh) shows the completed mod count after each success and resumes at the failed item on retry.
 
 From the `shared/` directory on a Linux Docker host with `jq` installed:
 
